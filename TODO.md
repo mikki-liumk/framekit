@@ -129,3 +129,20 @@
 - 像素风改为按像素块大小预模糊 + 小图调色板分色，去掉碎色点。
 - 实测（狗、熊、人像、风景、分形五种素材，Chromium 自动化）：8 种风格导出全部零报错，单次 8 张包耗时 2～3 秒；导出尺寸仍为 240×240。
 - 对照图见 `docs/style-compare.png`。
+
+## 第六轮：接入 AnimeGANv2 模型（2026-12-04）
+
+问题：手写滤镜（分色 + 描边）在真实视频上达不到可用水平——毛发、木纹糊成黑块，扁平偏色，人脸五官被抹平。
+
+方案：换成真正做画风转换的神经网络，浏览器本地推理。
+
+- 模型：AnimeGANv2（bryandlee/animegan2-pytorch，MIT）。
+  - 动漫·头像 = face_paint_512_v2（512 输入，人脸细节最好，来自 HF akhaliq/AnimeGANv2-ONNX）
+  - 动漫·清新 = Paprika（256 输入，TF 导出 NHWC，来自 HF vumichien/AnimeGANv2_Paprika）
+- 运行时：onnxruntime-web 1.20.1，优先 WebGPU，失败或不可用退回 wasm 单线程；wasm 文件放 `public/ort/`，模型放 `public/models/`，首次加载后写入 CacheStorage。
+- 管线：`styleImage()` 异步入口，导出、封面、图标、横幅、GIF 全部走它；非正方形画面先居中取正方形推理，再 cover 铺回。
+- 界面：风格选择器保留原图 + 2 个 AI 预设 + 2 个快速滤镜；AI 预设显示示例缩略图与「预览当前帧」按钮，预览会显示模型下载进度；导出前给出耗时预估。
+- 老会话里已下线的风格（扁平/像素等）恢复时自动退回原图。
+- 实测（Chromium，无 GPU 的 wasm）：清新预览 6.6 秒（含首次下载），8 张导出 47 秒；头像预览 20.5 秒，8 张导出 188 秒；输出仍为 240×240，零报错。对照图 `docs/ai-styles.png`。
+
+注意：public 下模型 17MB + wasm 21MB，发布时需确认托管体积上限；无 GPU 时头像风格每帧约 20 秒。

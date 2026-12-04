@@ -1,3 +1,4 @@
+import type { Style } from './image';
 export type Strategy = 'interval' | 'scene' | 'range' | 'dense';
 
 export type Tier = 'pick' | 'alt' | 'filtered';
@@ -67,8 +68,8 @@ export interface ExtractOptions {
 
 export interface ExportOptions {
   platform: 'wechat' | 'douyin';
-  /** 出图风格：原图（默认）与若干漫画化预设 */
-  style: 'original' | 'comic' | 'flat' | 'ink' | 'halftone' | 'mono' | 'print' | 'pixel';
+  /** 出图风格：原图（默认）、AI 动漫风格，以及若干快速滤镜预设 */
+  style: Style;
   /** 风格强度 0-100，漫画分色层数与描边粗细都跟着变 */
   styleStrength: number;
   /** 输出边长（微信固定 240） */

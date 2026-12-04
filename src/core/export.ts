@@ -3,7 +3,7 @@ import { grabFrame, grabSquare, seekTo } from './video';
 import {
   addOutline,
   applyAdjust,
-  applyStyle,
+  styleImage,
   canvasToBlob,
   centerSquare,
   coverResize,
@@ -165,7 +165,7 @@ export async function buildPackage(
             Math.max(size * 2, 240),
             getAdjust(frame.id),
           );
-          c = applyStyle(c, opts.style, opts.styleStrength);
+          c = await styleImage(c, opts.style, opts.styleStrength);
           if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
           return c;
         },
@@ -184,7 +184,7 @@ export async function buildPackage(
       });
     } else {
       let canvas = squareFromCrop(crops[frame.id], renderSize, opts.cutout, workSize, getAdjust(frame.id));
-      canvas = applyStyle(canvas, opts.style, opts.styleStrength);
+      canvas = await styleImage(canvas, opts.style, opts.styleStrength);
       // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
       if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
       blob = await canvasToBlob(canvas, 'image/png');
@@ -232,7 +232,7 @@ export async function buildPackage(
     await seekTo(video, src.time);
     const coverCut = opts.coverCutout;
     const coverSrc = squareFromCrop(crops[src.id], coverSpec.width, coverCut, workSize, getAdjust(src.id));
-    const c = applyStyle(coverSrc, opts.style, opts.styleStrength);
+    const c = await styleImage(coverSrc, opts.style, opts.styleStrength);
     const blob = await canvasToBlob(c, 'image/png');
     const issues = checkFile(blob, coverSpec.width, coverSpec.height, coverSpec);
     if (!coverCut) issues.push('未抠图，封面要求透明底');
@@ -262,7 +262,7 @@ export async function buildPackage(
     const src = selected.find((f) => f.id === opts.bannerFrameId) ?? selected[0];
     await seekTo(video, src.time);
     const full = grabFrame(video, video.videoWidth, video.videoHeight);
-    const banner = applyStyle(makeBanner(full, bannerSpec.width, bannerSpec.height), opts.style, opts.styleStrength);
+    const banner = await styleImage(makeBanner(full, bannerSpec.width, bannerSpec.height), opts.style, opts.styleStrength);
     const blob = await canvasToBlob(banner, 'image/png');
     const issues = checkFile(blob, bannerSpec.width, bannerSpec.height, bannerSpec);
     files.push({

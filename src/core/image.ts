@@ -1,6 +1,19 @@
 import type { Adjust } from './types';
+import { applyAiStyle, isAiStyle, type AiStyle } from './ai';
 
-export type Style = 'original' | 'comic' | 'flat' | 'ink' | 'halftone' | 'mono' | 'print' | 'pixel';
+export type Style =
+  | 'original'
+  | 'animeFace'
+  | 'animeVivid'
+  | 'comic'
+  | 'flat'
+  | 'ink'
+  | 'halftone'
+  | 'mono'
+  | 'print'
+  | 'pixel';
+
+export { isAiStyle, applyAiStyle, aiSpeedHint, aiTotalHint, aiFrameSeconds, AI_MODELS, type AiStyle } from './ai';
 
 export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality = 0.92): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -623,4 +636,18 @@ export function applyStyle(src: HTMLCanvasElement, style: Style, strength = 60):
   ctx.drawImage(src, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   return out;
+}
+
+/**
+ * 风格统一入口：AI 动漫风格走 ONNX 模型（异步），其余为快速滤镜（同步）。
+ * onProgress 只在下载模型时回调 0~1。
+ */
+export async function styleImage(
+  src: HTMLCanvasElement,
+  style: Style,
+  strength = 60,
+  onProgress?: (p: number) => void,
+): Promise<HTMLCanvasElement> {
+  if (isAiStyle(style)) return applyAiStyle(src, style as AiStyle, onProgress);
+  return applyStyle(src, style, strength);
 }

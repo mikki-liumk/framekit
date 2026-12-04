@@ -1,20 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getVideo, useStore } from '../store';
 import { grabFrame, seekTo } from '../core/video';
-import { applyAdjust, applyStyle, type Style } from '../core/image';
+import { applyAdjust, applyStyle, styleImage, isAiStyle, aiSpeedHint, aiTotalHint, type Style } from '../core/image';
+import { AI_MODELS } from '../core/ai';
 
-const STYLES: { id: Style; label: string }[] = [
+interface StyleDef {
+  id: Style;
+  label: string;
+  preview?: string;
+  note?: string;
+}
+
+const STYLES: StyleDef[] = [
   { id: 'original', label: '原图' },
-  { id: 'comic', label: '漫画' },
-  { id: 'flat', label: '扁平' },
-  { id: 'ink', label: '粗描边' },
-  { id: 'mono', label: '黑白' },
-  { id: 'halftone', label: '网点' },
-  { id: 'print', label: '复古' },
-  { id: 'pixel', label: '像素' },
+  { id: 'animeFace', label: '动漫·头像', preview: 'models/preview-face.jpg', note: '人脸细节保留最好' },
+  { id: 'animeVivid', label: '动漫·清新', preview: 'models/preview-vivid.jpg', note: '猫狗、食物、风景' },
+  { id: 'comic', label: '漫画·滤镜' },
+  { id: 'halftone', label: '网点·滤镜' },
 ];
 
-/** 用当前帧生成三种风格的缩略图，点哪张就导出哪种 */
+/** 风格缩略图 + AI 风格现场预览 */
 export default function StylePicker() {
   const frames = useStore((s) => s.frames);
   const activeId = useStore((s) => s.activeId);
@@ -24,8 +29,15 @@ export default function StylePicker() {
   const adjusts = useStore((s) => s.adjust);
 
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [load, setLoad] = useState(0);
+  const [preview, setPreview] = useState<{ key: string; url: string } | null>(null);
+  const [err, setErr] = useState('');
+  const runId = useRef(0);
+
   const frame = frames.find((f) => f.id === activeId);
   const adj = (activeId != null ? adjusts[activeId] : undefined) ?? { brightness: 0, contrast: 0, flip: false };
+  const ai = isAiStyle(style);
 
   useEffect(() => {
     const v = getVideo();
@@ -35,8 +47,9 @@ export default function StylePicker() {
       await seekTo(v, frame.time);
       if (cancelled) return;
       const base = applyAdjust(grabFrame(v, 160, 160), adj);
-      const out: Record<string, string> = {};
+      const out: Record<string, string> = { original: base.toDataURL('image/jpeg', 0.8) };
       for (const s of STYLES) {
+        if (isAiStyle(s.id) || s.id === 'original') continue;
         out[s.id] = applyStyle(base, s.id, strength).toDataURL('image/jpeg', 0.8);
       }
       setThumbs(out);
@@ -46,21 +59,71 @@ export default function StylePicker() {
     };
   }, [frame?.id, strength, adj.brightness, adj.contrast, adj.flip]);
 
+  // AI 风格预览：换帧或换风格时作废旧结果
+  const previewKey = ai && frame ? `${style}-${frame.id}` : '';
+  const previewUrl = preview && preview.key === previewKey ? preview.url : '';
+
+  const runPreview = async () => {
+    const v = getVideo();
+    if (!v || !frame || !isAiStyle(style)) return;
+    const id = ++runId.current;
+    setBusy(true);
+    setErr('');
+    setLoad(0);
+    try {
+      await seekTo(v, frame.time);
+      const base = applyAdjust(grabFrame(v, 240, 240), adj);
+      const out = await styleImage(base, style, strength, (p) => {
+        if (id === runId.current) setLoad(p);
+      });
+      if (id !== runId.current) return;
+      setPreview({ key: previewKey, url: out.toDataURL('image/jpeg', 0.88) });
+    } catch (e) {
+      if (id === runId.current) setErr(e instanceof Error ? e.message : '预览失败');
+    } finally {
+      if (id === runId.current) setBusy(false);
+    }
+  };
+
+  const phText = busy ? (load > 0 && load < 1 ? `下载模型 ${Math.round(load * 100)}%` : '生成中…') : '尚未预览';
+
   return (
     <div className="style-picker">
       <div className="style-tiles">
-        {STYLES.map((s) => (
-          <button
-            key={s.id}
-            className={`style-tile ${style === s.id ? 'on' : ''}`}
-            onClick={() => patchExport({ style: s.id })}
-          >
-            {thumbs[s.id] ? <img src={thumbs[s.id]} alt="" /> : <span className="style-ph" />}
-            <span className="style-name">{s.label}</span>
-          </button>
-        ))}
+        {STYLES.map((s) => {
+          const thumb = s.preview ?? thumbs[s.id];
+          return (
+            <button
+              key={s.id}
+              className={`style-tile ${style === s.id ? 'on' : ''}`}
+              onClick={() => patchExport({ style: s.id })}
+              title={s.note}
+            >
+              {thumb ? <img src={thumb} alt="" /> : <span className="style-ph" />}
+              {s.preview && <i className="style-badge">AI</i>}
+              <span className="style-name">{s.label}</span>
+            </button>
+          );
+        })}
       </div>
-      {style !== 'original' && (
+
+      {ai && (
+        <div className="ai-box">
+          <p className="muted small">
+            {AI_MODELS[style].hint}。{aiSpeedHint(style)}；模型在本机运行，图片不上传。
+          </p>
+          <div className="ai-preview">
+            {previewUrl ? <img src={previewUrl} alt="风格预览" /> : <span className="style-ph">{phText}</span>}
+            <button className="btn small" onClick={() => void runPreview()} disabled={busy || !frame}>
+              {busy ? '处理中…' : previewUrl ? '重新预览' : '预览当前帧'}
+            </button>
+          </div>
+          {err && <p className="warn small">{err}</p>}
+          <p className="muted small">导出 {frames.length} 张{aiTotalHint(style, frames.length)}（含封面、图标、横幅），可随时停止。</p>
+        </div>
+      )}
+
+      {!ai && style !== 'original' && (
         <label className="field compact">
           <span>风格强度</span>
           <input
@@ -74,7 +137,7 @@ export default function StylePicker() {
           <b>{strength}</b>
         </label>
       )}
-      {style !== 'original' && <p className="muted small">强度越高色块越大、线条越重；调到 30 左右接近原画。</p>}
+      {!ai && style !== 'original' && <p className="muted small">强度越高色块越大、线条越重；调到 30 左右接近原画。</p>}
     </div>
   );
 }

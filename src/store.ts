@@ -102,6 +102,13 @@ const MEANINGS = [
   '暴怒', '撒娇', '打call', '躺平', '困惑', '破防', '稳住', '离谱',
 ];
 
+const UI_STYLES = ['original', 'animeFace', 'animeVivid', 'comic', 'halftone'];
+
+/** 老会话里可能存着已下线的风格，统一退回原图 */
+function sanitizeStyle(style?: string): State['exportOptions']['style'] {
+  return (style && UI_STYLES.includes(style) ? style : 'original') as State['exportOptions']['style'];
+}
+
 export const useStore = create<State>((set, get) => ({
   stage: 'import',
   info: null,
@@ -211,7 +218,7 @@ export const useStore = create<State>((set, get) => ({
         crops: saved.crops,
         adjust: saved.adjust ?? {},
         copy: saved.copy,
-        exportOptions: { ...DEFAULT_EXPORT_OPTIONS, ...saved.exportOptions },
+        exportOptions: { ...DEFAULT_EXPORT_OPTIONS, ...saved.exportOptions, style: sanitizeStyle(saved.exportOptions?.style) },
         target: saved.target,
         platform: saved.platform,
         activeId: saved.frames.find((f) => f.selected)?.id ?? saved.frames[0]?.id ?? null,

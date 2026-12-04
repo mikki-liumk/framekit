@@ -1263,3 +1263,59 @@ select:focus {
 .style-name {
   line-height: 1;
 }
+
+/* AI 动漫风格：徽标、预览与提示 */
+.style-tile {
+  position: relative;
+}
+
+.style-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 186, 66, 0.92);
+  color: #1a1408;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.ai-box {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-preview {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-preview img,
+.ai-preview .style-ph {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
+.ai-preview .style-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 4px;
+}
+
+.ai-preview .btn {
+  flex: 1;
+}
