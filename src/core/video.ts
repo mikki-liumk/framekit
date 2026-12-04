@@ -8,6 +8,10 @@ export async function openVideo(file: File): Promise<HTMLVideoElement> {
   video.preload = 'auto';
 
   await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('视频加载超时。文件可能过大或编码特殊，试试 MP4（H.264）或缩短片段。'));
+    }, 15000);
     const onReady = () => {
       if (video.readyState >= 2 && Number.isFinite(video.duration)) {
         cleanup();
@@ -19,6 +23,7 @@ export async function openVideo(file: File): Promise<HTMLVideoElement> {
       reject(new Error('浏览器无法解码这个视频。试试 MP4（H.264）格式，或先用系统工具转一次码。'));
     };
     const cleanup = () => {
+      clearTimeout(timer);
       video.removeEventListener('loadeddata', onReady);
       video.removeEventListener('durationchange', onReady);
       video.removeEventListener('error', onError);
@@ -26,8 +31,8 @@ export async function openVideo(file: File): Promise<HTMLVideoElement> {
     video.addEventListener('loadeddata', onReady);
     video.addEventListener('durationchange', onReady);
     video.addEventListener('error', onError);
-    // 某些容器 loadeddata 很早触发，兜底轮询一次
-    setTimeout(onReady, 1500);
+    // 某些容器 loadeddata 很早触发，稍后再探一次
+    setTimeout(onReady, 1200);
   });
 
   // 第一帧必须在 0 处解码，否则后面 seek 可能拿到黑帧

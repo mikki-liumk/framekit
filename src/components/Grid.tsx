@@ -8,20 +8,21 @@ function fmt(sec: number) {
   return `${m}:${s}`;
 }
 
-function Card({ frame, active, onSelect, onActive }: {
+function Card({ frame, active, onSelect, onActive, onExclude }: {
   frame: Frame;
   active: boolean;
   onSelect: () => void;
   onActive: () => void;
+  onExclude: () => void;
 }) {
   return (
     <div
       className={`card ${frame.selected ? 'sel' : ''} ${frame.excluded ? 'out' : ''} ${active ? 'active' : ''} tier-${frame.tier}`}
       onClick={() => {
         onActive();
-        onSelect();
+        if (active) onSelect();
       }}
-      title={`${fmt(frame.time)} · ${frame.score} 分`}
+      title={`${fmt(frame.time)} · ${frame.score} 分 · 再点一次加入/取消`}
     >
       <img src={frame.thumb} alt={`${fmt(frame.time)} 的画面`} loading="lazy" />
       <div className="card-top">
@@ -30,7 +31,29 @@ function Card({ frame, active, onSelect, onActive }: {
       </div>
       <div className="card-bottom">
         <span className="tc">{fmt(frame.time)}</span>
-        {frame.selected && <span className="check">✓</span>}
+        <span className="card-actions">
+          <button
+            className={`check ${frame.selected ? 'on' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onActive();
+              onSelect();
+            }}
+            title="加入 / 取消"
+          >
+            ✓
+          </button>
+          <button
+            className={`skip ${frame.excluded ? 'on' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onExclude();
+            }}
+            title="排除 / 恢复"
+          >
+            ⊘
+          </button>
+        </span>
       </div>
       {frame.reasons.length > 0 && (
         <div className="reasons">
@@ -95,6 +118,7 @@ export default function Grid() {
           active={f.id === activeId}
           onSelect={() => toggleSelect(f.id)}
           onActive={() => setActive(f.id)}
+          onExclude={() => toggleExclude(f.id)}
         />
       ))}
       {list.length === 0 && <div className="empty">这个筛选下没有帧</div>}

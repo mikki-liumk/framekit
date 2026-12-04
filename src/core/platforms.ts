@@ -8,6 +8,8 @@ export interface AssetSpec {
   transparent: boolean;
   count: number | 'sticker';
   note: string;
+  /** 允许的边长区间（正方形），存在时不要求严格等于 width/height */
+  sizeRange?: [number, number];
 }
 
 export interface PlatformProfile {
@@ -42,8 +44,8 @@ export const DOUYIN: PlatformProfile = {
   counts: [8, 16, 24],
   sticker: { size: 480, min: 240, max: 1000, maxKB: 5120, formats: ['GIF', 'PNG', 'JPG', 'WEBP'] },
   assets: [
-    { key: 'sticker', label: '系列主图', width: 480, height: 480, maxKB: 5120, formats: ['GIF', 'PNG'], transparent: false, count: 'sticker', note: '240～1000 像素，≤5MB' },
-    { key: 'cover', label: '系列封面', width: 480, height: 480, maxKB: 10240, formats: ['PNG'], transparent: true, count: 1, note: '必须透明底，≤10MB' },
+    { key: 'sticker', label: '系列主图', width: 480, height: 480, maxKB: 5120, formats: ['GIF', 'PNG'], transparent: false, count: 'sticker', note: '240～1000 像素，≤5MB', sizeRange: [240, 1000] },
+    { key: 'cover', label: '系列封面', width: 480, height: 480, maxKB: 10240, formats: ['PNG'], transparent: true, count: 1, note: '必须透明底，≤10MB', sizeRange: [240, 1000] },
   ],
   copy: { title: 12, intro: 40, meaning: 4, copyright: 12 },
 };

@@ -37,6 +37,13 @@ export interface VideoInfo {
   url: string;
 }
 
+/** 手动取景框：中心点按画面宽高归一化，边长按短边归一化 */
+export interface Crop {
+  cx: number;
+  cy: number;
+  side: number;
+}
+
 export interface ExtractOptions {
   strategy: Strategy;
   /** 等间隔：总张数 */

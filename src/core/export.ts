@@ -1,9 +1,9 @@
-import { strToU8, zipSync } from 'fflate';
-import { grabFrame, seekTo } from './video';
+import { zipSync } from 'fflate';
+import { grabFrame, grabSquare, seekTo } from './video';
 import { addOutline, canvasToBlob, centerSquare, coverResize, cutoutBackground, makeBanner } from './image';
 import { renderGif } from './gif';
 import type { AssetSpec, PlatformProfile } from './platforms';
-import type { ExportOptions, Frame } from './types';
+import type { Crop, ExportOptions, Frame } from './types';
 
 export interface CopyInfo {
   title: string;
@@ -42,7 +42,12 @@ function checkFile(blob: Blob, w: number, h: number, spec: AssetSpec): string[] 
   if (kb > spec.maxKB) issues.push(`体积 ${kb.toFixed(0)}KB 超过 ${spec.maxKB}KB`);
   const type = blob.type.includes('gif') ? 'GIF' : blob.type.includes('jpeg') ? 'JPG' : 'PNG';
   if (!spec.formats.includes(type)) issues.push(`格式 ${type} 不在允许范围`);
-  if (w !== spec.width || h !== spec.height) issues.push(`尺寸 ${w}×${h}，应为 ${spec.width}×${spec.height}`);
+  if (spec.sizeRange) {
+    const [min, max] = spec.sizeRange;
+    if (w !== h || w < min || w > max) issues.push(`尺寸 ${w}×${h}，应为 ${min}～${max} 的正方形`);
+  } else if (w !== spec.width || h !== spec.height) {
+    issues.push(`尺寸 ${w}×${h}，应为 ${spec.width}×${spec.height}`);
+  }
   return issues;
 }
 
@@ -60,6 +65,7 @@ export async function buildPackage(
   profile: PlatformProfile,
   copy: CopyInfo,
   onProgress: (p: ExportProgress) => void,
+  crops: Record<number, Crop> = {},
 ): Promise<ExportResult> {
   const selected = frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time);
   if (selected.length === 0) throw new Error('还没有选中任何帧');
@@ -71,20 +77,32 @@ export async function buildPackage(
   const renderSize = opts.platform === 'wechat' ? 240 : Math.max(240, Math.min(1000, opts.stickerSize));
   const workSize = Math.min(960, Math.max(renderSize * 2, 480));
 
+  /** 按取景框从原分辨率截正方形；没有取景框时退回自动居中裁切 */
+  function squareFromCrop(crop: Crop | undefined, outSize: number, autoCutout: boolean): HTMLCanvasElement {
+    if (crop) {
+      const vw = video.videoWidth || 1;
+      const vh = video.videoHeight || 1;
+      const side = Math.max(16, crop.side * Math.min(vw, vh));
+      const x = Math.min(Math.max(crop.cx * vw, side / 2), vw - side / 2);
+      const y = Math.min(Math.max(crop.cy * vh, side / 2), vh - side / 2);
+      let c = grabSquare(video, x, y, side, outSize);
+      if (autoCutout) c = cutoutBackground(c, 34);
+      return c;
+    }
+    let c = grabFrame(video, workSize, workSize);
+    if (autoCutout) c = cutoutBackground(c, 36);
+    return centerSquare(c, outSize);
+  }
+
   for (let i = 0; i < selected.length; i++) {
     const frame = selected[i];
     const index = pad(i + 1);
     onProgress({ done, total, label: `渲染表情 ${index} / ${selected.length}` });
 
     await seekTo(video, frame.time);
-    let canvas = grabFrame(video, workSize, workSize);
-    if (opts.cutout) canvas = cutoutBackground(canvas, 36);
-    canvas = centerSquare(canvas, renderSize);
-    // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
-    if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
-
     let blob: Blob;
     if (opts.animated) {
+      // 动态 GIF 直接取视频画面；抠图与描边只对静态图生效
       const gif = await renderGif(video, frame.time, renderSize, opts.gifDuration, stickerSpec.maxKB);
       blob = gif.blob;
       files.push({
@@ -96,6 +114,9 @@ export async function buildPackage(
         kind: 'sticker',
       });
     } else {
+      let canvas = squareFromCrop(crops[frame.id], renderSize, opts.cutout);
+      // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
+      if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
       blob = await canvasToBlob(canvas, 'image/png');
       const issues = checkFile(blob, renderSize, renderSize, stickerSpec);
       files.push({ path: `${index}.png`, blob, spec: stickerSpec, ok: issues.length === 0, issues, kind: 'sticker' });
@@ -124,9 +145,7 @@ export async function buildPackage(
     onProgress({ done, total, label: '生成封面' });
     const src = selected.find((f) => f.id === opts.coverFrameId) ?? selected[0];
     await seekTo(video, src.time);
-    let c = grabFrame(video, workSize, workSize);
-    if (opts.cutout) c = cutoutBackground(c, 36);
-    c = centerSquare(c, coverSpec.width);
+    const c = squareFromCrop(crops[src.id], coverSpec.width, opts.cutout);
     const blob = await canvasToBlob(c, 'image/png');
     const issues = checkFile(blob, coverSpec.width, coverSpec.height, coverSpec);
     if (!opts.cutout) issues.push('未抠图，封面要求透明底');
@@ -162,6 +181,7 @@ export async function buildPackage(
       const icon = coverResize(tmp, iconSpec.width, iconSpec.height);
       const blob = await canvasToBlob(icon, 'image/png');
       const issues = checkFile(blob, iconSpec.width, iconSpec.height, iconSpec);
+      if (!opts.cutout) issues.push('未抠图，图标要求透明底');
       files.push({ path: 'icon.png', blob, spec: iconSpec, ok: issues.length === 0, issues, kind: 'icon' });
     }
     done++;
@@ -190,7 +210,6 @@ export async function buildPackage(
   for (const f of files) {
     entries[`${profile.name}/${f.path}`] = new Uint8Array(await f.blob.arrayBuffer());
   }
-  entries[`${profile.name}/投稿信息.md`] = strToU8(report);
   const zipped = zipSync(entries, { level: 0 });
   const zip = new Blob([zipped], { type: 'application/zip' });
 

@@ -1,11 +1,32 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { PROFILES } from '../core/platforms';
+import CropBox from './CropBox';
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
   const s = (sec % 60).toFixed(1).padStart(4, '0');
   return `${m}:${s}`;
+}
+
+/** 含义词用空格分隔，保留原始输入避免边打边被清理掉空格 */
+function MeaningsInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [text, setText] = useState(value.join(' '));
+  useEffect(() => {
+    const parsed = text.split(/\s+/).filter(Boolean).join(' ');
+    if (parsed !== value.join(' ')) setText(value.join(' '));
+  }, [value]);
+  return (
+    <textarea
+      rows={3}
+      value={text}
+      placeholder="开心 无语 震惊"
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value.split(/\s+/).filter(Boolean));
+      }}
+    />
+  );
 }
 
 export default function Inspector() {
@@ -28,7 +49,12 @@ export default function Inspector() {
     [frames],
   );
   const profile = PROFILES[platform];
-  const meaningsText = copy.meanings.slice(0, selected.length).join(' ');
+  const bad = result ? result.files.filter((f) => !f.ok) : [];
+
+  const zipUrl = useMemo(() => (result ? URL.createObjectURL(result.zip) : null), [result]);
+  useEffect(() => () => {
+    if (zipUrl) URL.revokeObjectURL(zipUrl);
+  }, [zipUrl]);
 
   return (
     <div className="inspector">
@@ -59,6 +85,7 @@ export default function Inspector() {
 
       <section>
         <h3>加工</h3>
+        <CropBox />
         <label className="switch">
           <input
             type="checkbox"
@@ -178,12 +205,7 @@ export default function Inspector() {
         </label>
         <label className="field stacked">
           <span>含义词（按顺序，空格分隔）</span>
-          <textarea
-            rows={3}
-            value={meaningsText}
-            placeholder="开心 无语 震惊"
-            onChange={(e) => patchCopy({ meanings: e.target.value.split(/\s+/).filter(Boolean) })}
-          />
+          <MeaningsInput value={copy.meanings} onChange={(meanings) => patchCopy({ meanings })} />
         </label>
       </section>
 
@@ -208,9 +230,20 @@ export default function Inspector() {
       {result && (
         <section className="result">
           <h3>导出完成</h3>
-          <a className="btn primary wide" href={URL.createObjectURL(result.zip)} download={result.zipName}>
+          <a className="btn primary wide" href={zipUrl ?? '#'} download={result.zipName}>
             下载 {result.zipName}
           </a>
+          {bad.length > 0 && (
+            <button
+              className="btn ghost wide"
+              onClick={() => {
+                if (bad.some((f) => f.issues.some((i) => i.includes('未抠图')))) patchExport({ cutout: true });
+                setTimeout(() => void runExport(), 60);
+              }}
+            >
+              一键修复（自动抠图）后重导
+            </button>
+          )}
           <ul className="filelist">
             {result.files.map((f) => (
               <li key={f.path} className={f.ok ? 'ok' : 'bad'}>

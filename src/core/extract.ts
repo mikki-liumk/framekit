@@ -93,7 +93,7 @@ export function planTimes(video: HTMLVideoElement, opts: ExtractOptions, scenes:
     for (let t = start; t < end; t += step) times.push(t);
   } else if (opts.strategy === 'dense') {
     const step = 1 / Math.max(0.5, Math.min(10, opts.fps));
-    for (let t = 0; t < duration; t += step) times.push(t);
+    for (let t = 0; t < duration && times.length < 600; t += step) times.push(t);
   } else {
     times.push(...scenes.map((t) => Math.min(duration - 0.05, t + 0.15)));
   }
