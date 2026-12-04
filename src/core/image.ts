@@ -1,5 +1,7 @@
 import type { Adjust } from './types';
 
+export type Style = 'original' | 'comic' | 'halftone';
+
 export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality = 0.92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('画布导出失败'))), type, quality);
@@ -53,8 +55,11 @@ export function coverResize(src: HTMLCanvasElement, w: number, h: number): HTMLC
   return out;
 }
 
-/** 纯色背景抠图：从四角出发做洪水填充，容差内的像素变透明 */
-export function cutoutBackground(src: HTMLCanvasElement, tolerance = 34): HTMLCanvasElement {
+/** 纯色背景抠图：从四角出发做洪水填充，容差内的像素变透明；去掉太多说明主体被误伤，回退原图 */
+export function cutoutBackground(
+  src: HTMLCanvasElement,
+  tolerance = 30,
+): { canvas: HTMLCanvasElement; removed: number } {
   const out = document.createElement('canvas');
   out.width = src.width;
   out.height = src.height;
@@ -102,8 +107,19 @@ export function cutoutBackground(src: HTMLCanvasElement, tolerance = 34): HTMLCa
     if (y < h - 1) stack.push(i + w);
   }
 
+  let cleared = 0;
+  for (let i = 0; i < visited.length; i++) if (data[i * 4 + 3] === 0) cleared++;
+  const removed = cleared / visited.length;
+  if (removed > 0.75) {
+    // 主体和背景颜色太接近，抠图会把画面吃光，直接保留原图
+    const keep = document.createElement('canvas');
+    keep.width = src.width;
+    keep.height = src.height;
+    keep.getContext('2d')!.drawImage(src, 0, 0);
+    return { canvas: keep, removed };
+  }
   ctx.putImageData(img, 0, 0);
-  return out;
+  return { canvas: out, removed };
 }
 
 /** 给不透明区域加一圈描边（默认白色），用于防锯齿 */
@@ -181,5 +197,86 @@ export function makeBanner(src: HTMLCanvasElement, w = 750, h = 400): HTMLCanvas
   const dh = src.height * scale;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  return out;
+}
+
+/** 导出风格：原图直出、漫画（分色 + 描黑边）、网点漫画 */
+export function applyStyle(src: HTMLCanvasElement, style: Style): HTMLCanvasElement {
+  if (style === 'original') return src;
+  const w = src.width;
+  const h = src.height;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d', { willReadFrequently: true })!;
+
+  if (style === 'comic') {
+    ctx.filter = 'contrast(1.18) saturate(1.7) brightness(1.04)';
+    ctx.drawImage(src, 0, 0);
+    ctx.filter = 'none';
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const step = 255 / 5;
+    for (let i = 0; i < d.length; i += 4) {
+      for (let k = 0; k < 3; k++) d[i + k] = Math.round(d[i + k] / step) * step;
+    }
+    const gray = new Float32Array(w * h);
+    for (let p = 0, i = 0; i < gray.length; i++, p += 4) {
+      gray[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+    }
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        const gx = gray[i + 1] - gray[i - 1];
+        const gy = gray[i + w] - gray[i - w];
+        if (Math.abs(gx) + Math.abs(gy) > 42) {
+          const p = i * 4;
+          d[p] = Math.max(0, d[p] - 150);
+          d[p + 1] = Math.max(0, d[p + 1] - 150);
+          d[p + 2] = Math.max(0, d[p + 2] - 150);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return out;
+  }
+
+  // 网点漫画：先取灰度，再用圆点大小表现明暗
+  const base = document.createElement('canvas');
+  base.width = w;
+  base.height = h;
+  const bctx = base.getContext('2d', { willReadFrequently: true })!;
+  bctx.filter = 'grayscale(1) contrast(1.1)';
+  bctx.drawImage(src, 0, 0);
+  const data = bctx.getImageData(0, 0, w, h).data;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#141210';
+  const cell = 4;
+  for (let y = 0; y < h; y += cell) {
+    for (let x = 0; x < w; x += cell) {
+      let sum = 0;
+      let n = 0;
+      for (let yy = y; yy < Math.min(y + cell, h); yy++) {
+        for (let xx = x; xx < Math.min(x + cell, w); xx++) {
+          const p = (yy * w + xx) * 4;
+          sum += 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+          n++;
+        }
+      }
+      const lum = sum / n / 255;
+      const r = (1 - lum) * cell * 0.72;
+      if (r > 0.35) {
+        ctx.beginPath();
+        ctx.arc(x + cell / 2, y + cell / 2, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  // 保留原图的透明区域
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
   return out;
 }

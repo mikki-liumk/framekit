@@ -67,6 +67,8 @@ export interface ExtractOptions {
 
 export interface ExportOptions {
   platform: 'wechat' | 'douyin';
+  /** 出图风格：原图（默认）、漫画描边、网点漫画 */
+  style: 'original' | 'comic' | 'halftone';
   /** 输出边长（微信固定 240） */
   stickerSize: number;
   /** 每张是否做成 GIF */
@@ -75,6 +77,8 @@ export interface ExportOptions {
   gifDuration: number;
   /** 抠图透明底 */
   cutout: boolean;
+  /** 封面与图标单独抠图，保证透明底 */
+  coverCutout: boolean;
   /** 描边像素 */
   outline: number;
   /** 封面来源帧 id */

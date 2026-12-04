@@ -1,6 +1,15 @@
 import { zipSync } from 'fflate';
 import { grabFrame, grabSquare, seekTo } from './video';
-import { addOutline, applyAdjust, canvasToBlob, centerSquare, coverResize, cutoutBackground, makeBanner } from './image';
+import {
+  addOutline,
+  applyAdjust,
+  applyStyle,
+  canvasToBlob,
+  centerSquare,
+  coverResize,
+  cutoutBackground,
+  makeBanner,
+} from './image';
 import { renderGif } from './gif';
 import type { AssetSpec, PlatformProfile } from './platforms';
 import type { Adjust, Crop, ExportOptions, Frame } from './types';
@@ -95,6 +104,8 @@ export async function buildPackage(
   const workSize = Math.min(960, Math.max(renderSize * 2, 480));
 
   const getAdjust = (id: number): Adjust | undefined => adjust[id];
+  /** 最近一次抠图去掉的画面比例，用来提示是否误伤主体 */
+  let lastCutoutRemoved = 0;
 
   /** 按取景框从原分辨率截正方形；没有取景框时退回自动居中裁切 */
   function squareFromCrop(
@@ -104,6 +115,7 @@ export async function buildPackage(
     work = workSize,
     adj?: Adjust,
   ): HTMLCanvasElement {
+    lastCutoutRemoved = 0;
     if (crop) {
       const vw = video.videoWidth || 1;
       const vh = video.videoHeight || 1;
@@ -111,11 +123,19 @@ export async function buildPackage(
       const x = Math.min(Math.max(crop.cx * vw, side / 2), vw - side / 2);
       const y = Math.min(Math.max(crop.cy * vh, side / 2), vh - side / 2);
       let c = grabSquare(video, x, y, side, outSize);
-      if (autoCutout) c = cutoutBackground(c, 34);
+      if (autoCutout) {
+        const r = cutoutBackground(c, 30);
+        c = r.canvas;
+        lastCutoutRemoved = r.removed;
+      }
       return adj ? applyAdjust(c, adj) : c;
     }
     let c = grabFrame(video, work, work);
-    if (autoCutout) c = cutoutBackground(c, 36);
+    if (autoCutout) {
+      const r = cutoutBackground(c, 30);
+      c = r.canvas;
+      lastCutoutRemoved = r.removed;
+    }
     c = centerSquare(c, outSize);
     return adj ? applyAdjust(c, adj) : c;
   }
@@ -145,6 +165,7 @@ export async function buildPackage(
             Math.max(size * 2, 240),
             getAdjust(frame.id),
           );
+          c = applyStyle(c, opts.style);
           if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
           return c;
         },
@@ -163,10 +184,14 @@ export async function buildPackage(
       });
     } else {
       let canvas = squareFromCrop(crops[frame.id], renderSize, opts.cutout, workSize, getAdjust(frame.id));
+      canvas = applyStyle(canvas, opts.style);
       // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
       if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
       blob = await canvasToBlob(canvas, 'image/png');
       const issues = checkFile(blob, renderSize, renderSize, stickerSpec);
+      if (opts.cutout && lastCutoutRemoved > 0.7) {
+        issues.push('抠图去掉了大半画面，可能误伤主体，建议关掉抠图或手动取景');
+      }
       files.push({
         path: `${index}.png`,
         blob,
@@ -205,14 +230,16 @@ export async function buildPackage(
     onProgress({ done, total, label: '生成封面' });
     const src = selected.find((f) => f.id === opts.coverFrameId) ?? selected[0];
     await seekTo(video, src.time);
-    const c = squareFromCrop(crops[src.id], coverSpec.width, opts.cutout, workSize, getAdjust(src.id));
+    const coverCut = opts.coverCutout;
+    const coverSrc = squareFromCrop(crops[src.id], coverSpec.width, coverCut, workSize, getAdjust(src.id));
+    const c = applyStyle(coverSrc, opts.style);
     const blob = await canvasToBlob(c, 'image/png');
     const issues = checkFile(blob, coverSpec.width, coverSpec.height, coverSpec);
-    if (!opts.cutout) issues.push('未抠图，封面要求透明底');
+    if (!coverCut) issues.push('未抠图，封面要求透明底');
     else {
       const clear = alphaStats(c);
       if (clear < 0.02) issues.push('抠图几乎没去掉背景，封面可能不是透明底');
-      if (clear > 0.9) issues.push('抠图把画面几乎全去掉了，换一张背景更干净的画面');
+      if (clear > 0.9 || lastCutoutRemoved > 0.7) issues.push('抠图把画面几乎全去掉了，换一张对比明显的画面');
     }
     files.push({
       path: 'cover.png',
@@ -235,7 +262,7 @@ export async function buildPackage(
     const src = selected.find((f) => f.id === opts.bannerFrameId) ?? selected[0];
     await seekTo(video, src.time);
     const full = grabFrame(video, video.videoWidth, video.videoHeight);
-    const banner = makeBanner(full, bannerSpec.width, bannerSpec.height);
+    const banner = applyStyle(makeBanner(full, bannerSpec.width, bannerSpec.height), opts.style);
     const blob = await canvasToBlob(banner, 'image/png');
     const issues = checkFile(blob, bannerSpec.width, bannerSpec.height, bannerSpec);
     files.push({

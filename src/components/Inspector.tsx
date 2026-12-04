@@ -103,6 +103,23 @@ export default function Inspector() {
 
       <section>
         <h3>加工</h3>
+        <div className="field stacked">
+          <span>出图风格</span>
+          <div className="seg">
+            <button className={opts.style === 'original' ? 'on' : ''} onClick={() => patchExport({ style: 'original' })}>
+              原图
+            </button>
+            <button className={opts.style === 'comic' ? 'on' : ''} onClick={() => patchExport({ style: 'comic' })}>
+              漫画
+            </button>
+            <button
+              className={opts.style === 'halftone' ? 'on' : ''}
+              onClick={() => patchExport({ style: 'halftone' })}
+            >
+              网点
+            </button>
+          </div>
+        </div>
         <CropBox />
         <label className="switch">
           <input
@@ -128,7 +145,16 @@ export default function Inspector() {
         )}
         <label className="switch">
           <input type="checkbox" checked={opts.cutout} onChange={(e) => patchExport({ cutout: e.target.checked })} />
-          <span>抠掉纯色背景（封面用）</span>
+          <span>表情也抠掉纯色背景</span>
+        </label>
+        <p className="muted small">默认原图直出。只有纯色背景时才建议开抠图，浅色主体容易被一起抠掉。</p>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={opts.coverCutout}
+            onChange={(e) => patchExport({ coverCutout: e.target.checked })}
+          />
+          <span>封面与图标自动抠透明底</span>
         </label>
         <label className="field compact">
           <span>描边</span>

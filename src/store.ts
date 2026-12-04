@@ -81,6 +81,20 @@ interface State {
   cancelExtract: () => void;
 }
 
+/** 默认原图直出，不抠图、不描边，封面单独保留透明底 */
+const DEFAULT_EXPORT_OPTIONS: Omit<ExportOptions, 'platform'> = {
+  style: 'original',
+  stickerSize: 240,
+  animated: false,
+  gifDuration: 0.8,
+  cutout: false,
+  coverCutout: true,
+  outline: 0,
+  coverFrameId: null,
+  bannerFrameId: null,
+  exportOriginals: false,
+};
+
 const MEANINGS = [
   '开心', '无语', '震惊', '疑惑', '笑哭', '加油', '晚安', '点赞',
   '叹气', '得意', '委屈', '期待', '告辞', '收到', '拒绝', '害羞',
@@ -116,16 +130,7 @@ export const useStore = create<State>((set, get) => ({
   crops: {},
   adjust: {},
 
-  exportOptions: {
-    stickerSize: 240,
-    animated: false,
-    gifDuration: 0.8,
-    cutout: true,
-    outline: 0,
-    coverFrameId: null,
-    bannerFrameId: null,
-    exportOriginals: false,
-  },
+  exportOptions: { ...DEFAULT_EXPORT_OPTIONS },
   copy: { title: '', intro: '', copyright: '', meanings: [] },
   exporting: false,
   result: null,
@@ -205,7 +210,7 @@ export const useStore = create<State>((set, get) => ({
         crops: saved.crops,
         adjust: saved.adjust ?? {},
         copy: saved.copy,
-        exportOptions: saved.exportOptions,
+        exportOptions: { ...DEFAULT_EXPORT_OPTIONS, ...saved.exportOptions },
         target: saved.target,
         platform: saved.platform,
         activeId: saved.frames.find((f) => f.selected)?.id ?? saved.frames[0]?.id ?? null,
