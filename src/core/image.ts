@@ -4,7 +4,11 @@ import { applyAiStyle, isAiStyle, type AiStyle } from './ai';
 export type Style =
   | 'original'
   | 'animeFace'
+  | 'animeSoft'
   | 'animeVivid'
+  | 'animeWarm'
+  | 'animeCool'
+  | 'animeFilm'
   | 'comic'
   | 'flat'
   | 'ink'

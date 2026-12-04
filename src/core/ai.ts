@@ -1,7 +1,9 @@
 import * as ort from 'onnxruntime-web/webgpu';
 
 /** AI 风格：基于 AnimeGANv2 的 ONNX 模型，浏览器内本地推理，不上传任何图片 */
-export type AiStyle = 'animeFace' | 'animeVivid';
+export type AiStyle = 'animeFace' | 'animeSoft' | 'animeVivid' | 'animeWarm' | 'animeCool' | 'animeFilm';
+
+type Grade = 'warm' | 'cool' | 'film';
 
 interface ModelSpec {
   file: string;
@@ -10,6 +12,8 @@ interface ModelSpec {
   layout: 'nchw' | 'nhwc';
   label: string;
   hint: string;
+  /** 出片后的调色，不改变模型，只做色彩分级 */
+  grade?: Grade;
 }
 
 export const AI_MODELS: Record<AiStyle, ModelSpec> = {
@@ -20,6 +24,13 @@ export const AI_MODELS: Record<AiStyle, ModelSpec> = {
     label: '动漫·头像',
     hint: '人脸细节保留最好，偏日系动画；每帧较慢',
   },
+  animeSoft: {
+    file: 'anime-soft-512.onnx',
+    size: 512,
+    layout: 'nchw',
+    label: '动漫·柔光',
+    hint: '同一模型另一套权重，肤色更柔、对比更淡',
+  },
   animeVivid: {
     file: 'anime-vivid-256.onnx',
     size: 256,
@@ -27,10 +38,34 @@ export const AI_MODELS: Record<AiStyle, ModelSpec> = {
     label: '动漫·清新',
     hint: '颜色鲜亮，适合猫狗、食物、风景；每帧快',
   },
+  animeWarm: {
+    file: 'anime-vivid-256.onnx',
+    size: 256,
+    layout: 'nhwc',
+    label: '动漫·暖阳',
+    hint: '清新风格加暖调，像黄昏逆光',
+    grade: 'warm',
+  },
+  animeCool: {
+    file: 'anime-vivid-256.onnx',
+    size: 256,
+    layout: 'nhwc',
+    label: '动漫·青空',
+    hint: '清新风格加冷调，天空更蓝',
+    grade: 'cool',
+  },
+  animeFilm: {
+    file: 'anime-vivid-256.onnx',
+    size: 256,
+    layout: 'nhwc',
+    label: '动漫·胶片',
+    hint: '清新风格加胶片褪色，柔和有颗粒感',
+    grade: 'film',
+  },
 };
 
 export function isAiStyle(style: string): style is AiStyle {
-  return style === 'animeFace' || style === 'animeVivid';
+  return style in AI_MODELS;
 }
 
 ort.env.wasm.wasmPaths = '/ort/';
@@ -97,10 +132,11 @@ async function fetchModel(file: string, onProgress?: (p: number) => void): Promi
   return buf;
 }
 
-const sessions = new Map<AiStyle, Promise<ort.InferenceSession>>();
+const sessions = new Map<string, Promise<ort.InferenceSession>>();
 
 export function loadAiModel(style: AiStyle, onProgress?: (p: number) => void): Promise<ort.InferenceSession> {
-  let s = sessions.get(style);
+  const file = AI_MODELS[style].file;
+  let s = sessions.get(file);
   if (!s) {
     s = (async () => {
       const spec = AI_MODELS[style];
@@ -115,8 +151,8 @@ export function loadAiModel(style: AiStyle, onProgress?: (p: number) => void): P
         throw e;
       }
     })();
-    sessions.set(style, s);
-    s.catch(() => sessions.delete(style));
+    sessions.set(file, s);
+    s.catch(() => sessions.delete(file));
   }
   return s;
 }
@@ -210,10 +246,45 @@ export async function applyAiStyle(
   }
   rctx.putImageData(img, 0, 0);
 
+  if (spec.grade) applyGrade(res, spec.grade);
   return coverBack(res, src.width, src.height);
 }
 
 /** 当前环境的推理速度说明，用于界面提示 */
+/** 出片调色：只动色彩，不改变画面结构 */
+function applyGrade(canvas: HTMLCanvasElement, grade: Grade): void {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i];
+    let g = d[i + 1];
+    let b = d[i + 2];
+    if (grade === 'warm') {
+      r = r * 1.06 + 8;
+      g = g * 1.01 + 2;
+      b = b * 0.93;
+    } else if (grade === 'cool') {
+      r = r * 0.9;
+      g = g * 1.01 + 2;
+      b = b * 1.16 + 10;
+    } else {
+      // 胶片：抬黑、降饱和、略偏暖
+      r = r * 0.86 + 27;
+      g = g * 0.86 + 22;
+      b = b * 0.86 + 24;
+      const l = (r + g + b) / 3;
+      r = l + (r - l) * 0.88;
+      g = l + (g - l) * 0.88;
+      b = l + (b - l) * 0.88;
+    }
+    d[i] = r;
+    d[i + 1] = g;
+    d[i + 2] = b;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 /** 每帧大致耗时（秒），用于导出前的预估 */
 export function aiFrameSeconds(style: AiStyle): number {
   const gpu = typeof navigator !== 'undefined' && 'gpu' in navigator;

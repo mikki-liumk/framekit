@@ -14,7 +14,11 @@ interface StyleDef {
 const STYLES: StyleDef[] = [
   { id: 'original', label: '原图' },
   { id: 'animeFace', label: '动漫·头像', preview: 'models/preview-face.jpg', note: '人脸细节保留最好' },
+  { id: 'animeSoft', label: '动漫·柔光', preview: 'models/preview-soft.jpg', note: '肤色更柔、对比更淡' },
   { id: 'animeVivid', label: '动漫·清新', preview: 'models/preview-vivid.jpg', note: '猫狗、食物、风景' },
+  { id: 'animeWarm', label: '动漫·暖阳', preview: 'models/preview-warm.jpg', note: '清新 + 黄昏暖调' },
+  { id: 'animeCool', label: '动漫·青空', preview: 'models/preview-cool.jpg', note: '清新 + 冷调蓝天' },
+  { id: 'animeFilm', label: '动漫·胶片', preview: 'models/preview-film.jpg', note: '清新 + 胶片褪色' },
   { id: 'comic', label: '漫画·滤镜' },
   { id: 'halftone', label: '网点·滤镜' },
 ];

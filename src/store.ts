@@ -102,7 +102,17 @@ const MEANINGS = [
   '暴怒', '撒娇', '打call', '躺平', '困惑', '破防', '稳住', '离谱',
 ];
 
-const UI_STYLES = ['original', 'animeFace', 'animeVivid', 'comic', 'halftone'];
+const UI_STYLES = [
+  'original',
+  'animeFace',
+  'animeSoft',
+  'animeVivid',
+  'animeWarm',
+  'animeCool',
+  'animeFilm',
+  'comic',
+  'halftone',
+];
 
 /** 老会话里可能存着已下线的风格，统一退回原图 */
 function sanitizeStyle(style?: string): State['exportOptions']['style'] {
