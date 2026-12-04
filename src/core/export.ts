@@ -18,6 +18,9 @@ export interface ExportedFile {
   spec: AssetSpec | null;
   ok: boolean;
   issues: string[];
+  /** 实际像素尺寸，方便核对 */
+  w: number;
+  h: number;
   kind: 'sticker' | 'banner' | 'cover' | 'icon' | 'original';
 }
 
@@ -154,6 +157,8 @@ export async function buildPackage(
         spec: stickerSpec,
         ok: blob.size / 1024 <= stickerSpec.maxKB,
         issues: blob.size / 1024 <= stickerSpec.maxKB ? [] : [`体积 ${(blob.size / 1024).toFixed(0)}KB 超过上限`],
+        w: renderSize,
+        h: renderSize,
         kind: 'sticker',
       });
     } else {
@@ -162,7 +167,16 @@ export async function buildPackage(
       if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
       blob = await canvasToBlob(canvas, 'image/png');
       const issues = checkFile(blob, renderSize, renderSize, stickerSpec);
-      files.push({ path: `${index}.png`, blob, spec: stickerSpec, ok: issues.length === 0, issues, kind: 'sticker' });
+      files.push({
+        path: `${index}.png`,
+        blob,
+        spec: stickerSpec,
+        ok: issues.length === 0,
+        issues,
+        w: renderSize,
+        h: renderSize,
+        kind: 'sticker',
+      });
     }
     done++;
 
@@ -176,6 +190,8 @@ export async function buildPackage(
         spec: null,
         ok: true,
         issues: [],
+        w: video.videoWidth,
+        h: video.videoHeight,
         kind: 'original',
       });
       done++;
@@ -198,7 +214,16 @@ export async function buildPackage(
       if (clear < 0.02) issues.push('抠图几乎没去掉背景，封面可能不是透明底');
       if (clear > 0.9) issues.push('抠图把画面几乎全去掉了，换一张背景更干净的画面');
     }
-    files.push({ path: 'cover.png', blob, spec: coverSpec, ok: issues.length === 0, issues, kind: 'cover' });
+    files.push({
+      path: 'cover.png',
+      blob,
+      spec: coverSpec,
+      ok: issues.length === 0,
+      issues,
+      w: coverSpec.width,
+      h: coverSpec.height,
+      kind: 'cover',
+    });
     done++;
   }
 
@@ -213,7 +238,16 @@ export async function buildPackage(
     const banner = makeBanner(full, bannerSpec.width, bannerSpec.height);
     const blob = await canvasToBlob(banner, 'image/png');
     const issues = checkFile(blob, bannerSpec.width, bannerSpec.height, bannerSpec);
-    files.push({ path: 'banner.png', blob, spec: bannerSpec, ok: issues.length === 0, issues, kind: 'banner' });
+    files.push({
+      path: 'banner.png',
+      blob,
+      spec: bannerSpec,
+      ok: issues.length === 0,
+      issues,
+      w: bannerSpec.width,
+      h: bannerSpec.height,
+      kind: 'banner',
+    });
     done++;
   }
 
@@ -232,7 +266,16 @@ export async function buildPackage(
       const blob = await canvasToBlob(icon, 'image/png');
       const issues = checkFile(blob, iconSpec.width, iconSpec.height, iconSpec);
       if (!opts.cutout) issues.push('未抠图，图标要求透明底');
-      files.push({ path: 'icon.png', blob, spec: iconSpec, ok: issues.length === 0, issues, kind: 'icon' });
+      files.push({
+        path: 'icon.png',
+        blob,
+        spec: iconSpec,
+        ok: issues.length === 0,
+        issues,
+        w: iconSpec.width,
+        h: iconSpec.height,
+        kind: 'icon',
+      });
     }
     done++;
   }
@@ -262,6 +305,8 @@ export async function buildPackage(
     spec: null,
     ok: true,
     issues: [],
+    w: 0,
+    h: 0,
     kind: 'original',
   });
   files.push({
@@ -270,6 +315,8 @@ export async function buildPackage(
     spec: null,
     ok: true,
     issues: [],
+    w: 0,
+    h: 0,
     kind: 'original',
   });
 

@@ -277,7 +277,10 @@ export default function Inspector() {
             {result.files.map((f) => (
               <li key={f.path} className={f.ok ? 'ok' : 'bad'}>
                 <span className="fname">{f.path}</span>
-                <span className="fmeta">{(f.blob.size / 1024).toFixed(0)}KB</span>
+                <span className="fmeta">
+                  {f.w > 0 ? `${f.w}×${f.h} · ` : ''}
+                  {(f.blob.size / 1024).toFixed(0)}KB
+                </span>
                 {!f.ok && <span className="fissue">{f.issues[0]}</span>}
               </li>
             ))}
