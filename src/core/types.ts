@@ -1,0 +1,72 @@
+export type Strategy = 'interval' | 'scene' | 'range' | 'dense';
+
+export type Tier = 'pick' | 'alt' | 'filtered';
+
+export interface Metrics {
+  /** 清晰度 0-1 */
+  sharpness: number;
+  /** 曝光 0-1 */
+  exposure: number;
+  /** 主体显著度 0-1 */
+  subject: number;
+  /** 色彩丰富度 0-1 */
+  color: number;
+}
+
+export interface Frame {
+  id: number;
+  /** 秒 */
+  time: number;
+  /** 小缩略图 dataURL */
+  thumb: string;
+  score: number;
+  metrics: Metrics;
+  /** 64 位差值哈希 */
+  hash: string;
+  reasons: string[];
+  selected: boolean;
+  excluded: boolean;
+  tier: Tier;
+}
+
+export interface VideoInfo {
+  duration: number;
+  width: number;
+  height: number;
+  fileName: string;
+  url: string;
+}
+
+export interface ExtractOptions {
+  strategy: Strategy;
+  /** 等间隔：总张数 */
+  count: number;
+  /** 等间隔：每 N 秒 */
+  every: number;
+  /** 区间抽帧 */
+  start: number;
+  end: number;
+  fps: number;
+  /** 场景切换阈值 0-1 */
+  sceneThreshold: number;
+}
+
+export interface ExportOptions {
+  platform: 'wechat' | 'douyin';
+  /** 输出边长（微信固定 240） */
+  stickerSize: number;
+  /** 每张是否做成 GIF */
+  animated: boolean;
+  /** GIF 单张时长（秒） */
+  gifDuration: number;
+  /** 抠图透明底 */
+  cutout: boolean;
+  /** 描边像素 */
+  outline: number;
+  /** 封面来源帧 id */
+  coverFrameId: number | null;
+  /** 横幅来源帧 id */
+  bannerFrameId: number | null;
+  /** 是否一并导出原图 */
+  exportOriginals: boolean;
+}

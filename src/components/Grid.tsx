@@ -1,0 +1,103 @@
+import { useEffect, useMemo } from 'react';
+import { useStore } from '../store';
+import type { Frame } from '../core/types';
+
+function fmt(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(1).padStart(4, '0');
+  return `${m}:${s}`;
+}
+
+function Card({ frame, active, onSelect, onActive }: {
+  frame: Frame;
+  active: boolean;
+  onSelect: () => void;
+  onActive: () => void;
+}) {
+  return (
+    <div
+      className={`card ${frame.selected ? 'sel' : ''} ${frame.excluded ? 'out' : ''} ${active ? 'active' : ''} tier-${frame.tier}`}
+      onClick={() => {
+        onActive();
+        onSelect();
+      }}
+      title={`${fmt(frame.time)} · ${frame.score} 分`}
+    >
+      <img src={frame.thumb} alt={`${fmt(frame.time)} 的画面`} loading="lazy" />
+      <div className="card-top">
+        <span className="score">{frame.score}</span>
+        {frame.tier === 'pick' && <span className="tag">推荐</span>}
+      </div>
+      <div className="card-bottom">
+        <span className="tc">{fmt(frame.time)}</span>
+        {frame.selected && <span className="check">✓</span>}
+      </div>
+      {frame.reasons.length > 0 && (
+        <div className="reasons">
+          {frame.reasons.slice(0, 2).map((r) => (
+            <span key={r} className="reason">
+              {r}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Grid() {
+  const frames = useStore((s) => s.frames);
+  const filter = useStore((s) => s.filter);
+  const sorting = useStore((s) => s.sorting);
+  const activeId = useStore((s) => s.activeId);
+  const setActive = useStore((s) => s.setActive);
+  const toggleSelect = useStore((s) => s.toggleSelect);
+  const toggleExclude = useStore((s) => s.toggleExclude);
+
+  const list = useMemo(() => {
+    let out = frames;
+    if (filter === 'pick') out = out.filter((f) => f.tier === 'pick');
+    else if (filter === 'unselected') out = out.filter((f) => !f.selected);
+    else if (filter === 'kept') out = out.filter((f) => f.selected);
+    return [...out].sort((a, b) => (sorting === 'score' ? b.score - a.score : a.time - b.time));
+  }, [frames, filter, sorting]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (list.length === 0) return;
+      const idx = list.findIndex((f) => f.id === activeId);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActive(list[Math.min(list.length - 1, idx + 1)].id);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActive(list[Math.max(0, idx - 1)].id);
+      } else if (e.key === ' ' && idx >= 0) {
+        e.preventDefault();
+        toggleSelect(list[idx].id);
+      } else if ((e.key === 'x' || e.key === 'X') && idx >= 0) {
+        e.preventDefault();
+        toggleExclude(list[idx].id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [list, activeId, setActive, toggleSelect, toggleExclude]);
+
+  return (
+    <div className="grid">
+      {list.map((f) => (
+        <Card
+          key={f.id}
+          frame={f}
+          active={f.id === activeId}
+          onSelect={() => toggleSelect(f.id)}
+          onActive={() => setActive(f.id)}
+        />
+      ))}
+      {list.length === 0 && <div className="empty">这个筛选下没有帧</div>}
+    </div>
+  );
+}
