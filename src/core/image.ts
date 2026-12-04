@@ -1,6 +1,6 @@
 import type { Adjust } from './types';
 
-export type Style = 'original' | 'comic' | 'halftone';
+export type Style = 'original' | 'comic' | 'flat' | 'ink' | 'halftone' | 'mono' | 'print' | 'pixel';
 
 export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality = 0.92): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -220,7 +220,7 @@ export function makeBanner(src: HTMLCanvasElement, w = 750, h = 400): HTMLCanvas
   return out;
 }
 
-/** 导出风格：原图直出、漫画（平滑分色 + 细描边）、网点漫画 */
+/** 导出风格：先降噪再分色，避免出现麻点 */
 export function applyStyle(src: HTMLCanvasElement, style: Style, strength = 60): HTMLCanvasElement {
   if (style === 'original') return src;
   const w = src.width;
@@ -230,79 +230,394 @@ export function applyStyle(src: HTMLCanvasElement, style: Style, strength = 60):
   out.height = h;
   const ctx = out.getContext('2d', { willReadFrequently: true })!;
   const t = Math.min(1, Math.max(0, strength / 100));
+  const s = w / 240;
 
-  if (style === 'comic') {
-    // 先稍微降噪，避免分色后出现斑点
-    ctx.filter = 'saturate(1.45) contrast(1.06) brightness(1.02)';
-    ctx.drawImage(src, 0, 0);
-    ctx.filter = 'none';
-    const img = ctx.getImageData(0, 0, w, h);
-    const d = img.data;
-
-    // 分色：强度越高层数越少，色块越明显
-    const levels = Math.round(10 - 6 * t);
-    const step = 255 / (levels - 1);
-    for (let i = 0; i < d.length; i += 4) {
-      for (let k = 0; k < 3; k++) d[i + k] = Math.round(d[i + k] / step) * step;
-    }
-
-    // 描边：只在明显轮廓处压暗，强度越高线越粗
-    const gray = new Float32Array(w * h);
-    for (let p = 0, i = 0; i < gray.length; i++, p += 4) {
-      gray[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
-    }
-    const threshold = 70 - 34 * t;
-    const darken = 120 + 60 * t;
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const i = y * w + x;
-        const gx = gray[i + 1] - gray[i - 1];
-        const gy = gray[i + w] - gray[i - w];
-        if (Math.abs(gx) + Math.abs(gy) > threshold) {
-          const p = i * 4;
-          d[p] = Math.max(0, d[p] - darken);
-          d[p + 1] = Math.max(0, d[p + 1] - darken);
-          d[p + 2] = Math.max(0, d[p + 2] - darken);
-        }
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return out;
-  }
-
-  // 网点漫画：用圆点大小表现明暗，强度控制网点粗细
   const base = document.createElement('canvas');
   base.width = w;
   base.height = h;
   const bctx = base.getContext('2d', { willReadFrequently: true })!;
-  bctx.filter = 'grayscale(1) contrast(1.08)';
   bctx.drawImage(src, 0, 0);
-  const data = bctx.getImageData(0, 0, w, h).data;
+  const source = bctx.getImageData(0, 0, w, h);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#141210';
-  const cell = Math.round(3 + 3 * t);
-  for (let y = 0; y < h; y += cell) {
-    for (let x = 0; x < w; x += cell) {
-      let sum = 0;
-      let n = 0;
-      for (let yy = y; yy < Math.min(y + cell, h); yy++) {
-        for (let xx = x; xx < Math.min(x + cell, w); xx++) {
-          const p = (yy * w + xx) * 4;
-          sum += 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-          n++;
+  /** 预乘 alpha 的盒式模糊，两遍近似高斯；透明图边缘不会发黑 */
+  const blur = (input: Uint8ClampedArray, radius: number, passes = 2): Uint8ClampedArray => {
+    if (radius < 0.5) return new Uint8ClampedArray(input);
+    const r = Math.max(1, Math.round(radius));
+    const n = w * h;
+    let a = new Float32Array(n * 4);
+    const b = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const al = input[i * 4 + 3] / 255;
+      a[i * 4] = input[i * 4] * al;
+      a[i * 4 + 1] = input[i * 4 + 1] * al;
+      a[i * 4 + 2] = input[i * 4 + 2] * al;
+      a[i * 4 + 3] = input[i * 4 + 3];
+    }
+    const win = 2 * r + 1;
+    for (let p = 0; p < passes; p++) {
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let sr = 0, sg = 0, sb = 0, sa = 0;
+        for (let x = -r; x <= r; x++) {
+          const i = (row + Math.min(w - 1, Math.max(0, x))) * 4;
+          sr += a[i]; sg += a[i + 1]; sb += a[i + 2]; sa += a[i + 3];
+        }
+        for (let x = 0; x < w; x++) {
+          const o = (row + x) * 4;
+          b[o] = sr / win; b[o + 1] = sg / win; b[o + 2] = sb / win; b[o + 3] = sa / win;
+          const ia = (row + Math.min(w - 1, x + r + 1)) * 4;
+          const ir = (row + Math.max(0, x - r)) * 4;
+          sr += a[ia] - a[ir]; sg += a[ia + 1] - a[ir + 1]; sb += a[ia + 2] - a[ir + 2]; sa += a[ia + 3] - a[ir + 3];
         }
       }
-      const lum = sum / n / 255;
-      const r = (1 - lum) * cell * 0.72;
-      if (r > 0.35) {
-        ctx.beginPath();
-        ctx.arc(x + cell / 2, y + cell / 2, r, 0, Math.PI * 2);
-        ctx.fill();
+      for (let x = 0; x < w; x++) {
+        let sr = 0, sg = 0, sb = 0, sa = 0;
+        for (let y = -r; y <= r; y++) {
+          const i = (Math.min(h - 1, Math.max(0, y)) * w + x) * 4;
+          sr += b[i]; sg += b[i + 1]; sb += b[i + 2]; sa += b[i + 3];
+        }
+        for (let y = 0; y < h; y++) {
+          const o = (y * w + x) * 4;
+          a[o] = sr / win; a[o + 1] = sg / win; a[o + 2] = sb / win; a[o + 3] = sa / win;
+          const ia = (Math.min(h - 1, y + r + 1) * w + x) * 4;
+          const ir = (Math.max(0, y - r) * w + x) * 4;
+          sr += b[ia] - b[ir]; sg += b[ia + 1] - b[ir + 1]; sb += b[ia + 2] - b[ir + 2]; sa += b[ia + 3] - b[ir + 3];
+        }
       }
     }
+    const res = new Uint8ClampedArray(n * 4);
+    for (let i = 0; i < n; i++) {
+      const al = a[i * 4 + 3];
+      const k = al > 0.5 ? 255 / al : 0;
+      res[i * 4] = a[i * 4] * k;
+      res[i * 4 + 1] = a[i * 4 + 1] * k;
+      res[i * 4 + 2] = a[i * 4 + 2] * k;
+      res[i * 4 + 3] = al;
+    }
+    return res;
+  };
+
+  const saturate = (d: Uint8ClampedArray, k: number) => {
+    for (let i = 0; i < d.length; i += 4) {
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      d[i] = l + (d[i] - l) * k;
+      d[i + 1] = l + (d[i + 1] - l) * k;
+      d[i + 2] = l + (d[i + 2] - l) * k;
+    }
+  };
+
+  /** gamma < 1 提亮暗部，> 1 压暗 */
+  const gamma = (d: Uint8ClampedArray, g: number) => {
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) lut[v] = 255 * Math.pow(v / 255, g);
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = lut[d[i]];
+      d[i + 1] = lut[d[i + 1]];
+      d[i + 2] = lut[d[i + 2]];
+    }
+  };
+
+  /** Bayer 抖动分色，减轻天空等平滑区域的色带 */
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const posterize = (d: Uint8ClampedArray, levels: number, dither = 0.6) => {
+    const step = 255 / (levels - 1);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (y * w + x) * 4;
+        const jitter = ((BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16 - 0.5) * dither;
+        // 只在亮度上抖动，再按比例缩放 RGB，避免彩色噪点
+        const l = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+        const lq = Math.min(255, Math.round(l / step + jitter) * step);
+        if (l < 1) {
+          d[p] = d[p + 1] = d[p + 2] = lq;
+          continue;
+        }
+        const k = lq / l;
+        d[p] = d[p] * k;
+        d[p + 1] = d[p + 1] * k;
+        d[p + 2] = d[p + 2] * k;
+      }
+    }
+  };
+
+  const halftone = (cell: number, inkColor = '#141210', paper = '#ffffff', contrast = 1.08) => {
+    const mono = blur(source.data, 1.2 * s, 1);
+    gamma(mono, 1 / contrast);
+    const c2 = document.createElement('canvas');
+    c2.width = w;
+    c2.height = h;
+    const cctx = c2.getContext('2d', { willReadFrequently: true })!;
+    const img = cctx.createImageData(w, h);
+    for (let i = 0; i < mono.length; i += 4) {
+      const l = 0.299 * mono[i] + 0.587 * mono[i + 1] + 0.114 * mono[i + 2];
+      img.data[i] = l;
+      img.data[i + 1] = l;
+      img.data[i + 2] = l;
+      img.data[i + 3] = mono[i + 3];
+    }
+    cctx.putImageData(img, 0, 0);
+
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = inkColor;
+    const c = Math.max(2, Math.round(cell));
+    for (let y = 0; y < h; y += c) {
+      for (let x = 0; x < w; x += c) {
+        let sum = 0;
+        let cnt = 0;
+        for (let yy = y; yy < Math.min(y + c, h); yy++) {
+          for (let xx = x; xx < Math.min(x + c, w); xx++) {
+            sum += img.data[(yy * w + xx) * 4];
+            cnt++;
+          }
+        }
+        const lum = sum / cnt / 255;
+        const r = (1 - lum) * c * 0.72;
+        if (r > 0.35) {
+          ctx.beginPath();
+          ctx.arc(x + c / 2, y + c / 2, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(src, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+  /** 直方图 k-means 调色板分色：颜色取自画面本身，色块干净无偏色 */
+  const quantize = (d: Uint8ClampedArray, ww: number, hh: number, k: number): Uint8Array => {
+    const BIN = 32768;
+    const sumR = new Float32Array(BIN), sumG = new Float32Array(BIN), sumB = new Float32Array(BIN), cnt = new Float32Array(BIN);
+    for (let i = 0; i < ww * hh; i++) {
+      const p = i * 4;
+      if (d[p + 3] < 64) continue;
+      const b = ((d[p] >> 3) << 10) | ((d[p + 1] >> 3) << 5) | (d[p + 2] >> 3);
+      sumR[b] += d[p]; sumG[b] += d[p + 1]; sumB[b] += d[p + 2]; cnt[b]++;
+    }
+    const bins: number[] = [];
+    for (let b = 0; b < BIN; b++) if (cnt[b] > 0) bins.push(b);
+    const centers: number[][] = [];
+    if (bins.length > 0) {
+      let first = bins[0];
+      for (const b of bins) if (cnt[b] > cnt[first]) first = b;
+      centers.push([sumR[first] / cnt[first], sumG[first] / cnt[first], sumB[first] / cnt[first]]);
+      while (centers.length < Math.min(k, bins.length)) {
+        let best = -1, bestScore = 0;
+        for (const b of bins) {
+          const r = sumR[b] / cnt[b], g = sumG[b] / cnt[b], bl = sumB[b] / cnt[b];
+          let md = Infinity;
+          for (const c of centers) {
+            const dd = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (bl - c[2]) ** 2;
+            if (dd < md) md = dd;
+          }
+          const score = md * Math.sqrt(cnt[b]);
+          if (score > bestScore) { bestScore = score; best = b; }
+        }
+        if (best < 0) break;
+        centers.push([sumR[best] / cnt[best], sumG[best] / cnt[best], sumB[best] / cnt[best]]);
+      }
+      for (let it = 0; it < 6; it++) {
+        const acc = centers.map(() => [0, 0, 0, 0]);
+        for (const b of bins) {
+          const r = sumR[b] / cnt[b], g = sumG[b] / cnt[b], bl = sumB[b] / cnt[b];
+          let bi = 0, bd = Infinity;
+          for (let c = 0; c < centers.length; c++) {
+            const dd = (r - centers[c][0]) ** 2 + (g - centers[c][1]) ** 2 + (bl - centers[c][2]) ** 2;
+            if (dd < bd) { bd = dd; bi = c; }
+          }
+          const wgt = cnt[b];
+          acc[bi][0] += r * wgt; acc[bi][1] += g * wgt; acc[bi][2] += bl * wgt; acc[bi][3] += wgt;
+        }
+        for (let c = 0; c < centers.length; c++) {
+          if (acc[c][3] > 0) {
+            centers[c][0] = acc[c][0] / acc[c][3];
+            centers[c][1] = acc[c][1] / acc[c][3];
+            centers[c][2] = acc[c][2] / acc[c][3];
+          }
+        }
+      }
+    }
+    const map = new Int16Array(BIN).fill(-1);
+    for (const b of bins) {
+      const r = sumR[b] / cnt[b], g = sumG[b] / cnt[b], bl = sumB[b] / cnt[b];
+      let bi = 0, bd = Infinity;
+      for (let c = 0; c < centers.length; c++) {
+        const dd = (r - centers[c][0]) ** 2 + (g - centers[c][1]) ** 2 + (bl - centers[c][2]) ** 2;
+        if (dd < bd) { bd = dd; bi = c; }
+      }
+      map[b] = bi;
+    }
+    const idx = new Uint8Array(ww * hh);
+    for (let i = 0; i < ww * hh; i++) {
+      const p = i * 4;
+      const b = ((d[p] >> 3) << 10) | ((d[p + 1] >> 3) << 5) | (d[p + 2] >> 3);
+      const ci = map[b] >= 0 ? map[b] : 0;
+      idx[i] = ci;
+      const c = centers[ci];
+      if (c) {
+        d[p] = c[0];
+        d[p + 1] = c[1];
+        d[p + 2] = c[2];
+      }
+    }
+    return idx;
+  };
+
+  /** 按色块边界描线：自适应控制线条密度，避免毛发、木纹等细节糊成一团；thick 为膨胀次数 */
+  const outline = (idx: Uint8Array, d: Uint8ClampedArray, thick: number, color: [number, number, number], minEdge = 20, maxDensity = 0.07) => {
+    const n = w * h;
+    const gray = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = i * 4;
+      gray[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+    }
+    const mag = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        const gx = gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1] - (gray[i - w - 1] + 2 * gray[i - 1] + gray[i + w - 1]);
+        const gy = gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1] - (gray[i - w - 1] + 2 * gray[i - w] + gray[i - w + 1]);
+        mag[i] = Math.sqrt(gx * gx + gy * gy) / 4;
+      }
+    }
+    let mask = new Uint8Array(n);
+    let thr = minEdge;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      mask = new Uint8Array(n);
+      let count = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (d[i * 4 + 3] < 64) continue;
+          const r = x < w - 1 ? idx[i + 1] : idx[i];
+          const b = y < h - 1 ? idx[i + w] : idx[i];
+          if (r === idx[i] && b === idx[i]) continue;
+          const m = Math.max(mag[i], x < w - 1 ? mag[i + 1] : 0, y < h - 1 ? mag[i + w] : 0);
+          if (m >= thr) {
+            mask[i] = 1;
+            count++;
+          }
+        }
+      }
+      if (count / n <= maxDensity) break;
+      thr *= 1.35;
+    }
+    // 开运算：去掉孤立噪点，保留连续轮廓
+    const opened = new Uint8Array(n);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        if (!mask[i]) continue;
+        const nb = mask[i - 1] + mask[i + 1] + mask[i - w] + mask[i + w];
+        if (nb >= 2) opened[i] = 1;
+      }
+    }
+    mask = opened;
+    for (let s2 = 0; s2 < thick; s2++) {
+      const next = new Uint8Array(mask);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (!mask[i]) continue;
+          next[i - 1] = 1;
+          next[i + 1] = 1;
+          next[i - w] = 1;
+          next[i + w] = 1;
+        }
+      }
+      mask = next;
+    }
+    for (let i = 0; i < n; i++) {
+      if (!mask[i]) continue;
+      const p = i * 4;
+      for (let k = 0; k < 3; k++) d[p + k] = color[k];
+    }
+  };
+
+  switch (style) {
+    case 'comic': {
+      // 日漫感：平滑后按画面调色板分色，色块边界勾细线
+      const d = blur(source.data, (2 + 0.8 * t) * s);
+      saturate(d, 1.25);
+      gamma(d, 0.98);
+      const idx = quantize(d, w, h, Math.round(8 + t));
+      outline(idx, d, 1 + (t > 0.7 ? 1 : 0), [24, 18, 14], 26);
+      const img = ctx.createImageData(w, h);
+      img.data.set(d);
+      ctx.putImageData(img, 0, 0);
+      break;
+    }
+    case 'flat': {
+      // 扁平色块：大半径平滑 + 少色调色板，不描边
+      const d = blur(source.data, (3 + 2 * t) * s);
+      saturate(d, 1.3);
+      gamma(d, 0.95);
+      quantize(d, w, h, Math.round(6 - t));
+      const img = ctx.createImageData(w, h);
+      img.data.set(d);
+      ctx.putImageData(img, 0, 0);
+      break;
+    }
+    case 'ink': {
+      // 美漫粗描边
+      const d = blur(source.data, (2.2 + 0.6 * t) * s);
+      saturate(d, 1.3);
+      gamma(d, 0.98);
+      const idx = quantize(d, w, h, Math.round(6 + t));
+      outline(idx, d, 1 + Math.round(2 * t), [12, 10, 8], 26);
+      const img = ctx.createImageData(w, h);
+      img.data.set(d);
+      ctx.putImageData(img, 0, 0);
+      break;
+    }
+    case 'mono': {
+      const d = blur(source.data, 1 * s, 1);
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        d[i] = d[i + 1] = d[i + 2] = l;
+      }
+      gamma(d, 0.85);
+      posterize(d, Math.round(6 - 2 * t), 0.4);
+      const img = ctx.createImageData(w, h);
+      img.data.set(d);
+      ctx.putImageData(img, 0, 0);
+      break;
+    }
+    case 'print':
+      // 复古印刷：暖纸底 + 棕色油墨网点
+      halftone((2.4 + 2 * t) * s, '#3b2a1c', '#f6ecd9', 1.15);
+      break;
+    case 'pixel': {
+      // 像素画：按像素块大小平滑，缩小后用调色板分色，最近邻放大
+      const side = Math.max(40, Math.round(88 - 40 * t));
+      const block = w / side;
+      const d = blur(source.data, block * 1.1, 1);
+      saturate(d, 1.15);
+      const tmp = document.createElement('canvas');
+      tmp.width = w;
+      tmp.height = h;
+      const tctx = tmp.getContext('2d', { willReadFrequently: true })!;
+      const img = tctx.createImageData(w, h);
+      img.data.set(d);
+      tctx.putImageData(img, 0, 0);
+      const small = document.createElement('canvas');
+      small.width = side;
+      small.height = side;
+      const sctx = small.getContext('2d', { willReadFrequently: true })!;
+      sctx.drawImage(tmp, 0, 0, side, side);
+      const sd = sctx.getImageData(0, 0, side, side);
+      quantize(sd.data, side, side, 10);
+      sctx.putImageData(sd, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(small, 0, 0, w, h);
+      ctx.imageSmoothingEnabled = true;
+      break;
+    }
+    default:
+      halftone((3 + 3 * t) * s);
   }
+
   // 保留原图的透明区域
   ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(src, 0, 0);

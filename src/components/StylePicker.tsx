@@ -6,7 +6,12 @@ import { applyAdjust, applyStyle, type Style } from '../core/image';
 const STYLES: { id: Style; label: string }[] = [
   { id: 'original', label: '原图' },
   { id: 'comic', label: '漫画' },
+  { id: 'flat', label: '扁平' },
+  { id: 'ink', label: '粗描边' },
+  { id: 'mono', label: '黑白' },
   { id: 'halftone', label: '网点' },
+  { id: 'print', label: '复古' },
+  { id: 'pixel', label: '像素' },
 ];
 
 /** 用当前帧生成三种风格的缩略图，点哪张就导出哪种 */
