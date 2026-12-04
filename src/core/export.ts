@@ -26,6 +26,8 @@ export interface ExportResult {
   zip: Blob;
   zipName: string;
   report: string;
+  /** 整包层面的问题：张数、文案、含义词 */
+  packIssues: string[];
 }
 
 export interface ExportProgress {
@@ -187,7 +189,25 @@ export async function buildPackage(
     done++;
   }
 
-  const report = buildReport(selected, files, profile, copy, opts);
+  const packIssues: string[] = [];
+  if (profile.countRange) {
+    const [lo, hi] = profile.countRange;
+    if (selected.length < lo || selected.length > hi) {
+      packIssues.push(`数量 ${selected.length} 张，平台要求 ${lo}～${hi} 张`);
+    }
+  } else if (!profile.counts.includes(selected.length)) {
+    packIssues.push(`数量 ${selected.length} 张，平台只接受 ${profile.counts.join(' / ')} 张`);
+  }
+  const meanings = copy.meanings.filter(Boolean);
+  if (meanings.length < selected.length) {
+    packIssues.push(`含义词 ${meanings.length} 个，少于 ${selected.length} 张`);
+  }
+  const tooLong = meanings.find((m) => m.length > profile.copy.meaning);
+  if (tooLong) packIssues.push(`含义词「${tooLong}」超过 ${profile.copy.meaning} 字`);
+  if (!copy.title.trim()) packIssues.push('还没填表情名称');
+  if (!copy.copyright.trim()) packIssues.push('还没填版权信息');
+
+  const report = buildReport(selected, files, profile, copy, opts, packIssues);
   files.push({
     path: '投稿信息.md',
     blob: new Blob([report], { type: 'text/markdown' }),
@@ -218,6 +238,7 @@ export async function buildPackage(
     zip,
     zipName: `${profile.id}-sticker-pack-${selected.length}.zip`,
     report,
+    packIssues,
   };
 }
 
@@ -237,6 +258,7 @@ function buildReport(
   profile: PlatformProfile,
   copy: CopyInfo,
   opts: ExportOptions,
+  packIssues: string[] = [],
 ): string {
   const bad = files.filter((f) => !f.ok);
   const lines: string[] = [];
@@ -259,10 +281,11 @@ function buildReport(
   lines.push('');
   lines.push('## 合规检查');
   lines.push('');
-  if (bad.length === 0) {
+  if (bad.length === 0 && packIssues.length === 0) {
     lines.push('全部素材通过检查。');
   } else {
     for (const f of bad) lines.push(`- ${f.path}：${f.issues.join('；')}`);
+    for (const p of packIssues) lines.push(`- 整包：${p}`);
   }
   lines.push('');
   lines.push('## 平台规范要点');

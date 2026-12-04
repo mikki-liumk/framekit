@@ -80,6 +80,9 @@ export default function App() {
       {error && (
         <div className="error-bar">
           <span>{error}</span>
+          <button className="error-close" aria-label="关闭提示" onClick={() => useStore.setState({ error: null })}>
+            ✕
+          </button>
         </div>
       )}
       <main className="main">

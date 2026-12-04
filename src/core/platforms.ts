@@ -17,6 +17,8 @@ export interface PlatformProfile {
   name: string;
   tagline: string;
   counts: number[];
+  /** 允许的张数区间；抖音只能取 counts 里的值，故不设区间 */
+  countRange?: [number, number];
   sticker: { size: number; min: number; max: number; maxKB: number; formats: string[] };
   assets: AssetSpec[];
   copy: { title: number; intro: number; meaning: number; copyright: number };
@@ -27,6 +29,7 @@ export const WECHAT: PlatformProfile = {
   name: '微信',
   tagline: '审核约 5 个工作日 · 8～24 张',
   counts: [8, 16, 24],
+  countRange: [8, 24],
   sticker: { size: 240, min: 240, max: 240, maxKB: 500, formats: ['GIF', 'PNG', 'JPG'] },
   assets: [
     { key: 'sticker', label: '表情图', width: 240, height: 240, maxKB: 500, formats: ['GIF', 'PNG'], transparent: false, count: 'sticker', note: '动态必须 GIF，整套全动或全静' },

@@ -80,7 +80,25 @@ export default function Inspector() {
             </button>
           ))}
         </div>
-        <p className="muted small">微信可 8～24 任意，抖音只能 8/16/24</p>
+        {platform === 'wechat' ? (
+          <label className="field compact">
+            <span>自定义</span>
+            <input
+              type="number"
+              min={8}
+              max={24}
+              value={target}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (!Number.isFinite(n)) return;
+                setTarget(Math.min(24, Math.max(8, Math.round(n))));
+              }}
+            />
+            <b>张</b>
+          </label>
+        ) : (
+          <p className="muted small">抖音只能提交 8 / 16 / 24 张</p>
+        )}
       </section>
 
       <section>
@@ -233,6 +251,17 @@ export default function Inspector() {
           <a className="btn primary wide" href={zipUrl ?? '#'} download={result.zipName}>
             下载 {result.zipName}
           </a>
+          <ul className="packcheck">
+            {result.packIssues.length === 0 ? (
+              <li className="ok">整包检查通过：张数、文案、含义词都对得上</li>
+            ) : (
+              result.packIssues.map((p) => (
+                <li key={p} className="bad">
+                  {p}
+                </li>
+              ))
+            )}
+          </ul>
           {bad.length > 0 && (
             <button
               className="btn ghost wide"

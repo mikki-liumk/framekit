@@ -207,12 +207,20 @@ export const useStore = create<State>((set, get) => ({
     set({ target: n, frames, result: null });
   },
 
-  setPlatform: (p) =>
+  setPlatform: (p) => {
+    const profile = PROFILES[p];
+    const target = get().target;
+    const legal = profile.countRange
+      ? target >= profile.countRange[0] && target <= profile.countRange[1]
+      : profile.counts.includes(target);
     set({
       platform: p,
+      target: legal ? target : profile.counts[1] ?? profile.counts[0],
       exportOptions: { ...get().exportOptions, stickerSize: p === 'wechat' ? 240 : 480 },
       result: null,
-    }),
+    });
+    if (!legal) get().setTarget(get().target);
+  },
 
   setFilter: (f) => set({ filter: f }),
   setSorting: (s) => set({ sorting: s }),

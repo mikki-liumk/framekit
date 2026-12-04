@@ -39,7 +39,8 @@ async function detectScenes(
   const ctx = probe.getContext('2d', { willReadFrequently: true })!;
 
   const diffs: number[] = [];
-  let prev: Float32Array | null = null;
+  let prev: Uint8ClampedArray | null = null;
+  const px = 64 * 36;
 
   for (let i = 0; i < total; i++) {
     if (signal?.aborted) return [];
@@ -47,18 +48,23 @@ async function detectScenes(
     await seekTo(video, t);
     ctx.drawImage(video, 0, 0, 64, 36);
     const { data } = ctx.getImageData(0, 0, 64, 36);
-    const gray = new Float32Array(64 * 36);
-    for (let p = 0, k = 0; k < gray.length; k++, p += 4) {
-      gray[k] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-    }
+    const cur = new Uint8ClampedArray(data);
     if (prev) {
-      let sum = 0;
-      for (let k = 0; k < gray.length; k++) sum += Math.abs(gray[k] - prev[k]);
-      diffs.push(sum / gray.length / 255);
+      // 亮度差 + 色差取较大者：白切黄这类亮度变化小的切换也能抓到
+      let graySum = 0;
+      let colorSum = 0;
+      for (let p = 0; p < cur.length; p += 4) {
+        const g1 = 0.299 * cur[p] + 0.587 * cur[p + 1] + 0.114 * cur[p + 2];
+        const g2 = 0.299 * prev[p] + 0.587 * prev[p + 1] + 0.114 * prev[p + 2];
+        graySum += Math.abs(g1 - g2);
+        colorSum +=
+          Math.abs(cur[p] - prev[p]) + Math.abs(cur[p + 1] - prev[p + 1]) + Math.abs(cur[p + 2] - prev[p + 2]);
+      }
+      diffs.push(Math.max(graySum / px / 255, colorSum / px / 765));
     } else {
       diffs.push(0);
     }
-    prev = gray;
+    prev = cur;
     if (i % 4 === 0) {
       onProgress({ done: i, total, phase: 'scan' });
       await yieldToUi();
