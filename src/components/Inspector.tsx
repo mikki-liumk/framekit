@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { PROFILES } from '../core/platforms';
 import CropBox from './CropBox';
+import StylePicker from './StylePicker';
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
@@ -103,23 +104,7 @@ export default function Inspector() {
 
       <section>
         <h3>加工</h3>
-        <div className="field stacked">
-          <span>出图风格</span>
-          <div className="seg">
-            <button className={opts.style === 'original' ? 'on' : ''} onClick={() => patchExport({ style: 'original' })}>
-              原图
-            </button>
-            <button className={opts.style === 'comic' ? 'on' : ''} onClick={() => patchExport({ style: 'comic' })}>
-              漫画
-            </button>
-            <button
-              className={opts.style === 'halftone' ? 'on' : ''}
-              onClick={() => patchExport({ style: 'halftone' })}
-            >
-              网点
-            </button>
-          </div>
-        </div>
+        <StylePicker />
         <CropBox />
         <label className="switch">
           <input

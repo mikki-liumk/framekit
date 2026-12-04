@@ -84,6 +84,7 @@ interface State {
 /** 默认原图直出，不抠图、不描边，封面单独保留透明底 */
 const DEFAULT_EXPORT_OPTIONS: Omit<ExportOptions, 'platform'> = {
   style: 'original',
+  styleStrength: 60,
   stickerSize: 240,
   animated: false,
   gifDuration: 0.8,

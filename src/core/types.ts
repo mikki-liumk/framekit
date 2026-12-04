@@ -69,6 +69,8 @@ export interface ExportOptions {
   platform: 'wechat' | 'douyin';
   /** 出图风格：原图（默认）、漫画描边、网点漫画 */
   style: 'original' | 'comic' | 'halftone';
+  /** 风格强度 0-100，漫画分色层数与描边粗细都跟着变 */
+  styleStrength: number;
   /** 输出边长（微信固定 240） */
   stickerSize: number;
   /** 每张是否做成 GIF */

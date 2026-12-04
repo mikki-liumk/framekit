@@ -118,6 +118,26 @@ export function cutoutBackground(
     keep.getContext('2d')!.drawImage(src, 0, 0);
     return { canvas: keep, removed };
   }
+  // 羽化边缘：3x3 平均一次，去掉抠图后的锯齿
+  const alpha = new Float32Array(visited.length);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          sum += alpha[ny * w + nx];
+          n++;
+        }
+      }
+      data[(y * w + x) * 4 + 3] = sum / n;
+    }
+  }
   ctx.putImageData(img, 0, 0);
   return { canvas: out, removed };
 }
@@ -200,8 +220,8 @@ export function makeBanner(src: HTMLCanvasElement, w = 750, h = 400): HTMLCanvas
   return out;
 }
 
-/** 导出风格：原图直出、漫画（分色 + 描黑边）、网点漫画 */
-export function applyStyle(src: HTMLCanvasElement, style: Style): HTMLCanvasElement {
+/** 导出风格：原图直出、漫画（平滑分色 + 细描边）、网点漫画 */
+export function applyStyle(src: HTMLCanvasElement, style: Style, strength = 60): HTMLCanvasElement {
   if (style === 'original') return src;
   const w = src.width;
   const h = src.height;
@@ -209,31 +229,40 @@ export function applyStyle(src: HTMLCanvasElement, style: Style): HTMLCanvasElem
   out.width = w;
   out.height = h;
   const ctx = out.getContext('2d', { willReadFrequently: true })!;
+  const t = Math.min(1, Math.max(0, strength / 100));
 
   if (style === 'comic') {
-    ctx.filter = 'contrast(1.18) saturate(1.7) brightness(1.04)';
+    // 先稍微降噪，避免分色后出现斑点
+    ctx.filter = 'saturate(1.45) contrast(1.06) brightness(1.02)';
     ctx.drawImage(src, 0, 0);
     ctx.filter = 'none';
     const img = ctx.getImageData(0, 0, w, h);
     const d = img.data;
-    const step = 255 / 5;
+
+    // 分色：强度越高层数越少，色块越明显
+    const levels = Math.round(10 - 6 * t);
+    const step = 255 / (levels - 1);
     for (let i = 0; i < d.length; i += 4) {
       for (let k = 0; k < 3; k++) d[i + k] = Math.round(d[i + k] / step) * step;
     }
+
+    // 描边：只在明显轮廓处压暗，强度越高线越粗
     const gray = new Float32Array(w * h);
     for (let p = 0, i = 0; i < gray.length; i++, p += 4) {
       gray[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
     }
+    const threshold = 70 - 34 * t;
+    const darken = 120 + 60 * t;
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < w - 1; x++) {
         const i = y * w + x;
         const gx = gray[i + 1] - gray[i - 1];
         const gy = gray[i + w] - gray[i - w];
-        if (Math.abs(gx) + Math.abs(gy) > 42) {
+        if (Math.abs(gx) + Math.abs(gy) > threshold) {
           const p = i * 4;
-          d[p] = Math.max(0, d[p] - 150);
-          d[p + 1] = Math.max(0, d[p + 1] - 150);
-          d[p + 2] = Math.max(0, d[p + 2] - 150);
+          d[p] = Math.max(0, d[p] - darken);
+          d[p + 1] = Math.max(0, d[p + 1] - darken);
+          d[p + 2] = Math.max(0, d[p + 2] - darken);
         }
       }
     }
@@ -241,19 +270,19 @@ export function applyStyle(src: HTMLCanvasElement, style: Style): HTMLCanvasElem
     return out;
   }
 
-  // 网点漫画：先取灰度，再用圆点大小表现明暗
+  // 网点漫画：用圆点大小表现明暗，强度控制网点粗细
   const base = document.createElement('canvas');
   base.width = w;
   base.height = h;
   const bctx = base.getContext('2d', { willReadFrequently: true })!;
-  bctx.filter = 'grayscale(1) contrast(1.1)';
+  bctx.filter = 'grayscale(1) contrast(1.08)';
   bctx.drawImage(src, 0, 0);
   const data = bctx.getImageData(0, 0, w, h).data;
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = '#141210';
-  const cell = 4;
+  const cell = Math.round(3 + 3 * t);
   for (let y = 0; y < h; y += cell) {
     for (let x = 0; x < w; x += cell) {
       let sum = 0;
