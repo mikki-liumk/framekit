@@ -4,13 +4,25 @@ import { extractFrames } from './core/extract';
 import { recommend } from './core/select';
 import { buildPackage, type CopyInfo, type ExportResult } from './core/export';
 import { PROFILES } from './core/platforms';
-import type { Crop, ExtractOptions, ExportOptions, Frame, Strategy, VideoInfo } from './core/types';
+import { clearSession, loadSession, saveSession, type Session } from './core/session';
+import type { Adjust, Crop, ExtractOptions, ExportOptions, Frame, Strategy, VideoInfo } from './core/types';
 
 let videoEl: HTMLVideoElement | null = null;
+let sourceFile: Blob | null = null;
 let abort: AbortController | null = null;
+let exportAbort: { aborted: boolean } | null = null;
 
 export function getVideo(): HTMLVideoElement | null {
   return videoEl;
+}
+
+/** 把用户手动改过的帧覆盖到新一轮推荐结果上 */
+function applyManual(frames: Frame[], manual: Record<number, boolean>): Frame[] {
+  return frames.map((f) => {
+    const m = manual[f.id];
+    if (m === undefined) return f;
+    return m ? { ...f, selected: true, excluded: false } : { ...f, selected: false };
+  });
 }
 
 export type Filter = 'all' | 'pick' | 'unselected' | 'kept';
@@ -20,9 +32,13 @@ interface State {
   info: VideoInfo | null;
   loading: boolean;
   error: string | null;
+  /** 上次没做完的现场 */
+  saved: Session | null;
 
   base: Frame[];
   frames: Frame[];
+  /** 用户手动改过的帧：true 选中，false 取消，重算推荐时以此为准 */
+  manual: Record<number, boolean>;
   target: number;
   platform: 'wechat' | 'douyin';
   filter: Filter;
@@ -32,6 +48,7 @@ interface State {
   extract: ExtractOptions;
   progress: { done: number; total: number; label: string } | null;
   crops: Record<number, Crop>;
+  adjust: Record<number, Adjust>;
 
   exportOptions: Omit<ExportOptions, 'platform'>;
   copy: CopyInfo;
@@ -39,6 +56,9 @@ interface State {
   result: ExportResult | null;
 
   importFile: (file: File) => Promise<void>;
+  checkSaved: () => Promise<void>;
+  resumeSaved: () => Promise<void>;
+  discardSaved: () => Promise<void>;
   reset: () => void;
   patchExtract: (p: Partial<ExtractOptions>) => void;
   startExtract: () => Promise<void>;
@@ -51,8 +71,10 @@ interface State {
   toggleExclude: (id: number) => void;
   adoptAll: () => void;
   clearSelection: () => void;
+  cancelExport: () => void;
   patchExport: (p: Partial<State['exportOptions']>) => void;
   setCrop: (id: number, crop: Crop | null) => void;
+  setAdjust: (id: number, adj: Adjust | null) => void;
   patchCopy: (p: Partial<CopyInfo>) => void;
   fillCopy: () => void;
   runExport: () => Promise<void>;
@@ -70,9 +92,11 @@ export const useStore = create<State>((set, get) => ({
   info: null,
   loading: false,
   error: null,
+  saved: null,
 
   base: [],
   frames: [],
+  manual: {},
   target: 16,
   platform: 'wechat',
   filter: 'all',
@@ -90,6 +114,7 @@ export const useStore = create<State>((set, get) => ({
   },
   progress: null,
   crops: {},
+  adjust: {},
 
   exportOptions: {
     stickerSize: 240,
@@ -114,6 +139,7 @@ export const useStore = create<State>((set, get) => ({
       }
       const v = await openVideo(file);
       videoEl = v;
+      sourceFile = file;
       set({
         loading: false,
         stage: 'settings',
@@ -135,18 +161,65 @@ export const useStore = create<State>((set, get) => ({
     abort?.abort();
     if (videoEl) URL.revokeObjectURL(videoEl.src);
     videoEl = null;
+    sourceFile = null;
     set({
       stage: 'import',
       info: null,
       base: [],
       frames: [],
+      manual: {},
       result: null,
       error: null,
       progress: null,
       crops: {},
+      adjust: {},
       activeId: null,
       copy: { title: '', intro: '', copyright: '', meanings: [] },
     });
+  },
+
+  checkSaved: async () => {
+    const saved = await loadSession();
+    if (saved) set({ saved });
+  },
+
+  resumeSaved: async () => {
+    const saved = get().saved;
+    if (!saved) return;
+    if (!saved.video) {
+      set({ error: '上次的视频文件太大没有保存，请重新导入同一个视频，再继续挑选。' });
+      return;
+    }
+    set({ loading: true, error: null });
+    try {
+      const v = await openVideo(saved.video);
+      videoEl = v;
+      sourceFile = saved.video;
+      set({
+        loading: false,
+        stage: saved.stage,
+        info: { ...saved.info, url: v.src },
+        base: saved.frames,
+        frames: saved.frames,
+        manual: saved.manual,
+        crops: saved.crops,
+        adjust: saved.adjust ?? {},
+        copy: saved.copy,
+        exportOptions: saved.exportOptions,
+        target: saved.target,
+        platform: saved.platform,
+        activeId: saved.frames.find((f) => f.selected)?.id ?? saved.frames[0]?.id ?? null,
+        saved: null,
+        result: null,
+      });
+    } catch (e) {
+      set({ loading: false, error: (e as Error).message });
+    }
+  },
+
+  discardSaved: async () => {
+    await clearSession();
+    set({ saved: null });
   },
 
   patchExtract: (p) => set({ extract: { ...get().extract, ...p } }),
@@ -185,7 +258,8 @@ export const useStore = create<State>((set, get) => ({
       const { frames: ranked } = recommend(frames, get().target, v.duration);
       set({
         base: frames,
-        frames: ranked,
+        frames: applyManual(ranked, {}),
+        manual: {},
         stage: 'work',
         progress: null,
         activeId: ranked.find((f) => f.tier === 'pick')?.id ?? ranked[0]?.id ?? null,
@@ -204,7 +278,7 @@ export const useStore = create<State>((set, get) => ({
       return;
     }
     const { frames } = recommend(base, n, v.duration);
-    set({ target: n, frames, result: null });
+    set({ target: n, frames: applyManual(frames, get().manual), result: null });
   },
 
   setPlatform: (p) => {
@@ -239,24 +313,40 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  toggleSelect: (id) =>
+  toggleSelect: (id) => {
+    const frame = get().frames.find((f) => f.id === id);
+    if (!frame) return;
+    const selected = !frame.selected;
     set({
-      frames: get().frames.map((f) =>
-        f.id === id ? { ...f, selected: !f.selected, excluded: false } : f,
-      ),
+      frames: get().frames.map((f) => (f.id === id ? { ...f, selected, excluded: false } : f)),
+      manual: { ...get().manual, [id]: selected },
       result: null,
-    }),
+    });
+  },
 
-  toggleExclude: (id) =>
+  toggleExclude: (id) => {
+    const frame = get().frames.find((f) => f.id === id);
+    if (!frame) return;
+    const excluded = !frame.excluded;
+    const selected = excluded ? false : frame.selected;
     set({
-      frames: get().frames.map((f) =>
-        f.id === id ? { ...f, excluded: !f.excluded, selected: f.excluded ? f.selected : false } : f,
-      ),
+      frames: get().frames.map((f) => (f.id === id ? { ...f, excluded, selected } : f)),
+      manual: { ...get().manual, [id]: selected },
       result: null,
-    }),
+    });
+  },
 
-  adoptAll: () => set({ frames: get().frames.map((f) => (f.tier === 'pick' ? { ...f, selected: true } : f)) }),
-  clearSelection: () => set({ frames: get().frames.map((f) => ({ ...f, selected: false })) }),
+  adoptAll: () => {
+    const manual = { ...get().manual };
+    for (const f of get().frames) if (f.tier === 'pick') manual[f.id] = true;
+    set({ frames: get().frames.map((f) => (f.tier === 'pick' ? { ...f, selected: true, excluded: false } : f)), manual });
+  },
+
+  clearSelection: () => {
+    const manual: Record<number, boolean> = {};
+    for (const f of get().frames) manual[f.id] = false;
+    set({ frames: get().frames.map((f) => ({ ...f, selected: false })), manual });
+  },
 
   patchExport: (p) => set({ exportOptions: { ...get().exportOptions, ...p }, result: null }),
 
@@ -265,6 +355,13 @@ export const useStore = create<State>((set, get) => ({
     if (crop) next[id] = crop;
     else delete next[id];
     set({ crops: next, result: null });
+  },
+
+  setAdjust: (id, adj) => {
+    const next = { ...get().adjust };
+    if (adj) next[id] = adj;
+    else delete next[id];
+    set({ adjust: next, result: null });
   },
   patchCopy: (p) => set({ copy: { ...get().copy, ...p } }),
 
@@ -286,6 +383,8 @@ export const useStore = create<State>((set, get) => ({
     const { frames, exportOptions, platform, copy } = get();
     if (!v) return;
     set({ exporting: true, error: null, result: null });
+    exportAbort = { aborted: false };
+    const signal = exportAbort;
     try {
       const opts: ExportOptions = { ...exportOptions, platform };
       const result = await buildPackage(
@@ -296,10 +395,63 @@ export const useStore = create<State>((set, get) => ({
         copy,
         (p) => set({ progress: p }),
         get().crops,
+        () => signal.aborted,
+        get().adjust,
       );
+      if (signal.aborted) {
+        set({ exporting: false, progress: null });
+        return;
+      }
       set({ result, exporting: false, progress: null });
     } catch (e) {
-      set({ exporting: false, progress: null, error: (e as Error).message });
+      set({
+        exporting: false,
+        progress: null,
+        error: signal.aborted ? null : (e as Error).message,
+      });
+    } finally {
+      exportAbort = null;
     }
   },
+
+  cancelExport: () => {
+    if (exportAbort) exportAbort.aborted = true;
+  },
 }));
+
+// ---------- 工作现场自动保存 ----------
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+useStore.subscribe((state) => {
+  if (state.stage === 'import' || state.loading || state.exporting || state.progress) return;
+  if (state.frames.length === 0) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const s = useStore.getState();
+    if (s.stage === 'import' || s.frames.length === 0) return;
+    void saveSession({
+      savedAt: Date.now(),
+      fileName: s.info?.fileName ?? '',
+      fileSize: sourceFile?.size ?? 0,
+      video: sourceFile,
+      info: s.info ? { ...s.info, url: '' } : { duration: 0, width: 0, height: 0, fileName: '', url: '' },
+      frames: s.frames,
+      manual: s.manual,
+      crops: s.crops,
+      adjust: s.adjust,
+      copy: s.copy,
+      exportOptions: s.exportOptions,
+      target: s.target,
+      platform: s.platform,
+      stage: s.stage === 'settings' ? 'settings' : 'work',
+    }).catch(() => {
+      /* 存不下就算了，不影响当前使用 */
+    });
+  }, 1500);
+});
+
+// 开发环境暴露一份状态，方便自动化测试排查
+const devEnv = (import.meta as unknown as { env?: { DEV?: boolean } }).env;
+if (devEnv?.DEV) {
+  (window as unknown as { __fkStore?: typeof useStore }).__fkStore = useStore;
+}

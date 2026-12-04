@@ -1,7 +1,28 @@
+import type { Adjust } from './types';
+
 export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality = 0.92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('画布导出失败'))), type, quality);
   });
+}
+
+/** 按单帧设置调亮度、对比度与水平翻转 */
+export function applyAdjust(src: HTMLCanvasElement, adj: Adjust): HTMLCanvasElement {
+  if (adj.brightness === 0 && adj.contrast === 0 && !adj.flip) return src;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d')!;
+  const parts: string[] = [];
+  if (adj.brightness !== 0) parts.push(`brightness(${Math.max(0, 1 + adj.brightness / 100)})`);
+  if (adj.contrast !== 0) parts.push(`contrast(${Math.max(0, 1 + adj.contrast / 100)})`);
+  if (parts.length > 0) ctx.filter = parts.join(' ');
+  if (adj.flip) {
+    ctx.translate(out.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(src, 0, 0);
+  return out;
 }
 
 /** 居中裁成正方形 */

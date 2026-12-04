@@ -1,5 +1,5 @@
 /** 创建并加载一个视频元素。视频始终来自本地 Blob，不会离开浏览器。 */
-export async function openVideo(file: File): Promise<HTMLVideoElement> {
+export async function openVideo(file: Blob): Promise<HTMLVideoElement> {
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
   video.src = url;

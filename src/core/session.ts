@@ -1,0 +1,70 @@
+import type { Adjust, Crop, ExportOptions, Frame, VideoInfo } from './types';
+
+/** 存到 IndexedDB 的工作现场：刷新或关掉浏览器后还能接着做 */
+export interface Session {
+  key: 'last';
+  savedAt: number;
+  fileName: string;
+  fileSize: number;
+  video: Blob | null;
+  info: VideoInfo;
+  frames: Frame[];
+  manual: Record<number, boolean>;
+  crops: Record<number, Crop>;
+  adjust?: Record<number, Adjust>;
+  copy: { title: string; intro: string; copyright: string; meanings: string[] };
+  exportOptions: Omit<ExportOptions, 'platform'>;
+  target: number;
+  platform: 'wechat' | 'douyin';
+  stage: 'settings' | 'work';
+}
+
+const DB_NAME = 'framekit';
+const STORE = 'sessions';
+const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function tx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDB();
+  return new Promise<T>((resolve, reject) => {
+    const t = db.transaction(STORE, mode);
+    const req = fn(t.objectStore(STORE));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    t.oncomplete = () => db.close();
+  });
+}
+
+export async function saveSession(session: Omit<Session, 'key'>): Promise<void> {
+  const record: Session = { ...session, key: 'last' };
+  if (record.video && record.video.size > MAX_VIDEO_BYTES) record.video = null;
+  await tx('readwrite', (s) => s.put(record));
+}
+
+export async function loadSession(): Promise<Session | null> {
+  try {
+    const rec = await tx<Session | undefined>('readonly', (s) => s.get('last'));
+    return rec ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearSession(): Promise<void> {
+  try {
+    await tx('readwrite', (s) => s.delete('last'));
+  } catch {
+    /* 清理失败不影响使用 */
+  }
+}

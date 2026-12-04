@@ -44,6 +44,13 @@ export interface Crop {
   side: number;
 }
 
+/** 单帧微调：亮度与对比度用百分比，翻转按水平方向 */
+export interface Adjust {
+  brightness: number;
+  contrast: number;
+  flip: boolean;
+}
+
 export interface ExtractOptions {
   strategy: Strategy;
   /** 等间隔：总张数 */

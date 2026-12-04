@@ -4,6 +4,9 @@ import { useStore } from '../store';
 export default function ImportView() {
   const importFile = useStore((s) => s.importFile);
   const loading = useStore((s) => s.loading);
+  const saved = useStore((s) => s.saved);
+  const resumeSaved = useStore((s) => s.resumeSaved);
+  const discardSaved = useStore((s) => s.discardSaved);
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -14,6 +17,25 @@ export default function ImportView() {
 
   return (
     <div className="import-wrap">
+      {saved && saved.frames.length > 0 && (
+        <div className="resume">
+          <div className="resume-text">
+            <b>上次没做完</b>
+            <span>
+              {saved.fileName || '未命名视频'} · {saved.frames.length} 帧 ·{' '}
+              {new Date(saved.savedAt).toLocaleString('zh-CN', { hour12: false })}
+            </span>
+          </div>
+          <div className="resume-actions">
+            <button className="btn primary small" onClick={() => void resumeSaved()}>
+              接着做
+            </button>
+            <button className="btn ghost small" onClick={() => void discardSaved()}>
+              丢弃
+            </button>
+          </div>
+        </div>
+      )}
       <div
         className={`dropzone ${over ? 'over' : ''}`}
         onDragOver={(e) => {

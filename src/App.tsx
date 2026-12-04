@@ -36,12 +36,11 @@ function Header() {
 function ProgressOverlay() {
   const progress = useStore((s) => s.progress);
   const exporting = useStore((s) => s.exporting);
-  const stage = useStore((s) => s.stage);
   const cancel = useStore((s) => s.cancelExtract);
+  const cancelExport = useStore((s) => s.cancelExport);
 
   if (!progress) return null;
   const pct = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
-  const extracting = stage === 'settings' || (!exporting && stage !== 'work');
 
   return (
     <div className="overlay">
@@ -56,11 +55,9 @@ function ProgressOverlay() {
             {progress.done} / {progress.total}
           </span>
         </div>
-        {extracting && (
-          <button className="btn ghost small" onClick={cancel}>
-            停止
-          </button>
-        )}
+        <button className="btn ghost small" onClick={() => (exporting ? cancelExport() : cancel())}>
+          {exporting ? '停止导出' : '停止'}
+        </button>
       </div>
     </div>
   );
@@ -72,6 +69,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = '抽帧台 · 视频转表情包';
+    void useStore.getState().checkSaved();
   }, []);
 
   return (

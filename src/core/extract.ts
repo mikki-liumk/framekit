@@ -31,7 +31,8 @@ async function detectScenes(
   signal?: AbortSignal,
 ): Promise<number[]> {
   const duration = video.duration;
-  const step = 0.25;
+  // 长视频放大步长，把采样点控制在 600 个以内，避免逐点 seek 拖到几分钟
+  const step = duration > 150 ? duration / 600 : 0.25;
   const total = Math.max(1, Math.floor(duration / step));
   const probe = document.createElement('canvas');
   probe.width = 64;
