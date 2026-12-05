@@ -69,7 +69,7 @@ export function isAiStyle(style: string): style is AiStyle {
 }
 
 ort.env.wasm.wasmPaths = '/ort/';
-ort.env.wasm.numThreads = 1;
+ort.env.wasm.numThreads = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
 ort.env.logLevel = 'error';
 
 let epPromise: Promise<string[]> | null = null;
@@ -289,6 +289,9 @@ function applyGrade(canvas: HTMLCanvasElement, grade: Grade): void {
 export function aiFrameSeconds(style: AiStyle): number {
   const gpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
   if (gpu) return AI_MODELS[style].size >= 512 ? 2 : 1;
+  // 有跨源隔离才能开 wasm 多线程；实测 4 线程比单线程快约 3 倍
+  const threaded = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
+  if (threaded) return AI_MODELS[style].size >= 512 ? 5.5 : 1.4;
   return AI_MODELS[style].size >= 512 ? 22 : 5;
 }
 
@@ -296,7 +299,9 @@ export function aiSpeedHint(style: AiStyle): string {
   const gpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
   const sec = aiFrameSeconds(style);
   if (gpu) return `检测到 GPU，每帧约 ${sec} 秒（首次需下载模型）`;
-  return `没有 GPU 加速，每帧约 ${sec} 秒`;
+  const threaded = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
+  if (threaded) return `已启用多线程推理，每帧约 ${sec} 秒`;
+  return `没有 GPU 和多线程加速，每帧约 ${sec} 秒`;
 }
 
 export function aiTotalHint(style: AiStyle, frames: number): string {

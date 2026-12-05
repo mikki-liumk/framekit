@@ -38,6 +38,9 @@ export default function StylePicker() {
   const [preview, setPreview] = useState<{ key: string; url: string } | null>(null);
   const [err, setErr] = useState('');
   const runId = useRef(0);
+  /** 预览结果缓存：同一帧同一风格来回切换时不用再推理 */
+  const cache = useRef(new Map<string, string>());
+  const selectedCount = frames.filter((f) => f.selected && !f.excluded).length;
 
   const frame = frames.find((f) => f.id === activeId);
   const adj = (activeId != null ? adjusts[activeId] : undefined) ?? { brightness: 0, contrast: 0, flip: false };
@@ -81,13 +84,28 @@ export default function StylePicker() {
         if (id === runId.current) setLoad(p);
       });
       if (id !== runId.current) return;
-      setPreview({ key: previewKey, url: out.toDataURL('image/jpeg', 0.88) });
+      const url = out.toDataURL('image/jpeg', 0.88);
+      cache.current.set(previewKey, url);
+      if (cache.current.size > 12) cache.current.delete(cache.current.keys().next().value as string);
+      setPreview({ key: previewKey, url });
     } catch (e) {
       if (id === runId.current) setErr(e instanceof Error ? e.message : '预览失败');
     } finally {
       if (id === runId.current) setBusy(false);
     }
   };
+
+  // 换风格时先看缓存，没有再自动生成一次，省掉“预览当前帧”这一步
+  useEffect(() => {
+    if (!ai || !frame) return;
+    const hit = cache.current.get(previewKey);
+    if (hit) {
+      setPreview({ key: previewKey, url: hit });
+      return;
+    }
+    void runPreview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey]);
 
   const phText = busy ? (load > 0 && load < 1 ? `下载模型 ${Math.round(load * 100)}%` : '生成中…') : '尚未预览';
 
@@ -123,7 +141,10 @@ export default function StylePicker() {
             </button>
           </div>
           {err && <p className="warn small">{err}</p>}
-          <p className="muted small">导出 {frames.length} 张{aiTotalHint(style, frames.length)}（含封面、图标、横幅），可随时停止。</p>
+          <p className="muted small">
+            导出 {selectedCount} 张{aiTotalHint(style, selectedCount)}（含封面、图标、横幅），可随时停止。
+            {selectedCount === 0 && '（还没选帧，先去中间网格挑几张）'}
+          </p>
         </div>
       )}
 

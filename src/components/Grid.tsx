@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { useStore } from '../store';
 import type { Frame } from '../core/types';
 
@@ -8,19 +8,19 @@ function fmt(sec: number) {
   return `${m}:${s}`;
 }
 
-function Card({ frame, active, onSelect, onActive, onExclude }: {
+const Card = memo(function Card({ frame, active, onSelect, onActive, onExclude }: {
   frame: Frame;
   active: boolean;
-  onSelect: () => void;
-  onActive: () => void;
-  onExclude: () => void;
+  onSelect: (id: number) => void;
+  onActive: (id: number) => void;
+  onExclude: (id: number) => void;
 }) {
   return (
     <div
       className={`card ${frame.selected ? 'sel' : ''} ${frame.excluded ? 'out' : ''} ${active ? 'active' : ''} tier-${frame.tier}`}
       onClick={() => {
-        onActive();
-        if (active) onSelect();
+        onActive(frame.id);
+        if (active) onSelect(frame.id);
       }}
       title={`${fmt(frame.time)} · ${frame.score} 分 · 再点一次加入/取消`}
     >
@@ -36,8 +36,8 @@ function Card({ frame, active, onSelect, onActive, onExclude }: {
             className={`check ${frame.selected ? 'on' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
-              onActive();
-              onSelect();
+              onActive(frame.id);
+              onSelect(frame.id);
             }}
             title="加入 / 取消"
           >
@@ -47,7 +47,7 @@ function Card({ frame, active, onSelect, onActive, onExclude }: {
             className={`skip ${frame.excluded ? 'on' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
-              onExclude();
+              onExclude(frame.id);
             }}
             title="排除 / 恢复"
           >
@@ -66,7 +66,7 @@ function Card({ frame, active, onSelect, onActive, onExclude }: {
       )}
     </div>
   );
-}
+});
 
 export default function Grid() {
   const frames = useStore((s) => s.frames);
@@ -116,9 +116,9 @@ export default function Grid() {
           key={f.id}
           frame={f}
           active={f.id === activeId}
-          onSelect={() => toggleSelect(f.id)}
-          onActive={() => setActive(f.id)}
-          onExclude={() => toggleExclude(f.id)}
+          onSelect={toggleSelect}
+          onActive={setActive}
+          onExclude={toggleExclude}
         />
       ))}
       {list.length === 0 && <div className="empty">这个筛选下没有帧</div>}

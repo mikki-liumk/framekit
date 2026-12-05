@@ -163,6 +163,7 @@ export const useStore = create<State>((set, get) => ({
       const v = await openVideo(file);
       videoEl = v;
       sourceFile = file;
+      videoDirty = true;
       set({
         loading: false,
         stage: 'settings',
@@ -444,6 +445,8 @@ export const useStore = create<State>((set, get) => ({
 
 // ---------- 工作现场自动保存 ----------
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+/** 视频文件有变化才需要写进 IndexedDB，其他改动只更新选择与文案 */
+let videoDirty = false;
 
 useStore.subscribe((state) => {
   if (state.stage === 'import' || state.loading || state.exporting || state.progress) return;
@@ -452,11 +455,12 @@ useStore.subscribe((state) => {
   saveTimer = setTimeout(() => {
     const s = useStore.getState();
     if (s.stage === 'import' || s.frames.length === 0) return;
+    const video = videoDirty ? sourceFile : undefined;
     void saveSession({
       savedAt: Date.now(),
       fileName: s.info?.fileName ?? '',
       fileSize: sourceFile?.size ?? 0,
-      video: sourceFile,
+      video,
       info: s.info ? { ...s.info, url: '' } : { duration: 0, width: 0, height: 0, fileName: '', url: '' },
       frames: s.frames,
       manual: s.manual,
@@ -467,6 +471,8 @@ useStore.subscribe((state) => {
       target: s.target,
       platform: s.platform,
       stage: s.stage === 'settings' ? 'settings' : 'work',
+    }).then(() => {
+      if (video && sourceFile === video) videoDirty = false;
     }).catch(() => {
       /* 存不下就算了，不影响当前使用 */
     });

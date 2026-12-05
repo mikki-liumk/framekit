@@ -46,9 +46,19 @@ async function tx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => ID
   });
 }
 
-export async function saveSession(session: Omit<Session, 'key'>): Promise<void> {
-  const record: Session = { ...session, key: 'last' };
-  if (record.video && record.video.size > MAX_VIDEO_BYTES) record.video = null;
+/**
+ * 保存工作现场。video 传 undefined 表示沿用库里已有的视频，
+ * 避免每次改选择都把几百兆的视频重新写一遍。
+ */
+export async function saveSession(session: Omit<Session, 'key' | 'video'> & { video?: Blob | null }): Promise<void> {
+  const { video, ...rest } = session;
+  const record: Session = { ...rest, key: 'last', video: video ?? null };
+  if (video === undefined) {
+    const prev = await tx<Session | undefined>('readonly', (s) => s.get('last'));
+    record.video = prev?.video ?? null;
+  } else if (record.video && record.video.size > MAX_VIDEO_BYTES) {
+    record.video = null;
+  }
   await tx('readwrite', (s) => s.put(record));
 }
 
