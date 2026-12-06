@@ -1,4 +1,4 @@
-import type { Adjust } from './types';
+import type { Adjust, TextSpec } from './types';
 import { applyAiStyle, isAiStyle, type AiStyle } from './ai';
 
 export type Style =
@@ -654,4 +654,63 @@ export async function styleImage(
 ): Promise<HTMLCanvasElement> {
   if (isAiStyle(style)) return applyAiStyle(src, style as AiStyle, onProgress);
   return applyStyle(src, style, strength);
+}
+
+
+const TEXT_FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+
+/**
+ * 在图上写字：位置按九宫格，字号与描边按 240 宽的设计值等比缩放，
+ * 超宽时自动缩字号，保证不会顶出画面。
+ */
+export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: string): HTMLCanvasElement {
+  const content = (override ?? spec.content).trim();
+  if (!spec.enabled || !content) return src;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d')!;
+  ctx.drawImage(src, 0, 0);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const scale = out.width / 240;
+  const lines = content.split('\n').slice(0, 3);
+  let size = Math.max(8, spec.size * scale);
+  const maxWidth = out.width * 0.9;
+  ctx.font = `700 ${size}px ${TEXT_FONT}`;
+  let widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  if (widest > maxWidth) {
+    size = Math.max(8, (size * maxWidth) / widest);
+    ctx.font = `700 ${size}px ${TEXT_FONT}`;
+    widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  }
+
+  const lineH = size * 1.22;
+  const blockH = lineH * lines.length;
+  const margin = Math.max(4, 10 * scale);
+  const pos = spec.position;
+  const align = pos.endsWith('left') ? 'left' : pos.endsWith('right') ? 'right' : 'center';
+  ctx.textAlign = align;
+  const x = align === 'left' ? margin : align === 'right' ? out.width - margin : out.width / 2;
+
+  let cy: number;
+  if (pos.startsWith('top')) cy = margin + blockH / 2;
+  else if (pos.startsWith('bottom')) cy = out.height - margin - blockH / 2;
+  else cy = out.height / 2;
+
+  const strokeW = spec.stroke * scale;
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  lines.forEach((line, i) => {
+    const y = cy - blockH / 2 + lineH * (i + 0.5);
+    if (strokeW > 0) {
+      ctx.strokeStyle = spec.strokeColor;
+      ctx.lineWidth = strokeW * 2;
+      ctx.strokeText(line, x, y);
+    }
+    ctx.fillStyle = spec.color;
+    ctx.fillText(line, x, y);
+  });
+  return out;
 }

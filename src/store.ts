@@ -49,6 +49,8 @@ interface State {
   progress: { done: number; total: number; label: string } | null;
   crops: Record<number, Crop>;
   adjust: Record<number, Adjust>;
+  /** 单帧文字覆盖：没填就沿用全局文字 */
+  texts: Record<number, string>;
 
   exportOptions: Omit<ExportOptions, 'platform'>;
   copy: CopyInfo;
@@ -75,6 +77,7 @@ interface State {
   patchExport: (p: Partial<State['exportOptions']>) => void;
   setCrop: (id: number, crop: Crop | null) => void;
   setAdjust: (id: number, adj: Adjust | null) => void;
+  setFrameText: (id: number, text: string) => void;
   patchCopy: (p: Partial<CopyInfo>) => void;
   fillCopy: () => void;
   runExport: () => Promise<void>;
@@ -94,6 +97,15 @@ const DEFAULT_EXPORT_OPTIONS: Omit<ExportOptions, 'platform'> = {
   coverFrameId: null,
   bannerFrameId: null,
   exportOriginals: false,
+  text: {
+    enabled: false,
+    content: '',
+    size: 30,
+    color: '#ffffff',
+    stroke: 3,
+    strokeColor: '#14120e',
+    position: 'bottom',
+  },
 };
 
 const MEANINGS = [
@@ -147,6 +159,7 @@ export const useStore = create<State>((set, get) => ({
   progress: null,
   crops: {},
   adjust: {},
+  texts: {},
 
   exportOptions: { ...DEFAULT_EXPORT_OPTIONS },
   copy: { title: '', intro: '', copyright: '', meanings: [] },
@@ -197,6 +210,7 @@ export const useStore = create<State>((set, get) => ({
       progress: null,
       crops: {},
       adjust: {},
+      texts: {},
       activeId: null,
       copy: { title: '', intro: '', copyright: '', meanings: [] },
     });
@@ -228,6 +242,7 @@ export const useStore = create<State>((set, get) => ({
         manual: saved.manual,
         crops: saved.crops,
         adjust: saved.adjust ?? {},
+        texts: saved.texts ?? {},
         copy: saved.copy,
         exportOptions: { ...DEFAULT_EXPORT_OPTIONS, ...saved.exportOptions, style: sanitizeStyle(saved.exportOptions?.style) },
         target: saved.target,
@@ -381,6 +396,13 @@ export const useStore = create<State>((set, get) => ({
     set({ crops: next, result: null });
   },
 
+  setFrameText: (id, text) => {
+    const next = { ...get().texts };
+    if (text.trim()) next[id] = text;
+    else delete next[id];
+    set({ texts: next, result: null });
+  },
+
   setAdjust: (id, adj) => {
     const next = { ...get().adjust };
     if (adj) next[id] = adj;
@@ -421,6 +443,7 @@ export const useStore = create<State>((set, get) => ({
         get().crops,
         () => signal.aborted,
         get().adjust,
+        get().texts,
       );
       if (signal.aborted) {
         set({ exporting: false, progress: null });
@@ -466,6 +489,7 @@ useStore.subscribe((state) => {
       manual: s.manual,
       crops: s.crops,
       adjust: s.adjust,
+      texts: s.texts,
       copy: s.copy,
       exportOptions: s.exportOptions,
       target: s.target,

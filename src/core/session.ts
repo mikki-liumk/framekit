@@ -12,6 +12,7 @@ export interface Session {
   manual: Record<number, boolean>;
   crops: Record<number, Crop>;
   adjust?: Record<number, Adjust>;
+  texts?: Record<number, string>;
   copy: { title: string; intro: string; copyright: string; meanings: string[] };
   exportOptions: Omit<ExportOptions, 'platform'>;
   target: number;

@@ -2,6 +2,7 @@ import { zipSync } from 'fflate';
 import { grabFrame, grabSquare, seekTo } from './video';
 import {
   addOutline,
+  addText,
   applyAdjust,
   styleImage,
   canvasToBlob,
@@ -92,6 +93,7 @@ export async function buildPackage(
   crops: Record<number, Crop> = {},
   isCancelled?: () => boolean,
   adjust: Record<number, Adjust> = {},
+  texts: Record<number, string> = {},
 ): Promise<ExportResult> {
   const selected = frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time);
   if (selected.length === 0) throw new Error('还没有选中任何帧');
@@ -167,6 +169,7 @@ export async function buildPackage(
           );
           c = await styleImage(c, opts.style, opts.styleStrength);
           if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
+          if (opts.text.enabled) c = addText(c, opts.text, texts[frame.id]);
           return c;
         },
         (d, tot) => onProgress({ done, total, label: `渲染 GIF ${index} · ${d}/${tot}` }),
@@ -187,6 +190,8 @@ export async function buildPackage(
       canvas = await styleImage(canvas, opts.style, opts.styleStrength);
       // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
       if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
+      // 文字最后画，保证清晰、不被风格处理糊掉
+      if (opts.text.enabled) canvas = addText(canvas, opts.text, texts[frame.id]);
       blob = await canvasToBlob(canvas, 'image/png');
       const issues = checkFile(blob, renderSize, renderSize, stickerSpec);
       if (opts.cutout && lastCutoutRemoved > 0.7) {

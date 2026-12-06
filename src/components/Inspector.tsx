@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { PROFILES } from '../core/platforms';
 import CropBox from './CropBox';
 import StylePicker from './StylePicker';
+import TextPanel from './TextPanel';
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
@@ -106,6 +107,7 @@ export default function Inspector() {
         <h3>加工</h3>
         <StylePicker />
         <CropBox />
+        <TextPanel />
         <label className="switch">
           <input
             type="checkbox"

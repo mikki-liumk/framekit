@@ -1319,3 +1319,124 @@ select:focus {
 .ai-preview .btn {
   flex: 1;
 }
+
+/* 图上文字面板 */
+.switch.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  flex: none;
+  font-size: 12px;
+}
+.switch.inline input {
+  width: 30px;
+  height: 17px;
+}
+.switch.inline input::after {
+  width: 13px;
+  height: 13px;
+}
+.text-preview-row {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0 6px;
+}
+.text-preview {
+  width: 132px;
+  height: 132px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(#2a2a2a 0 25%, #232323 0 50%) 0 0 / 16px 16px;
+  flex: none;
+}
+.text-preview-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.text-preview-side textarea {
+  width: 100%;
+  resize: vertical;
+}
+.text-colors {
+  display: flex;
+  gap: 10px;
+}
+.color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.color-field input[type='color'] {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.color-field input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color-field input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+}
+.pos-grid button {
+  padding: 5px 0;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pos-grid button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 163, 61, 0.1);
+}
+.perframe-list {
+  max-height: 210px;
+  overflow: auto;
+  margin: 6px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 4px;
+}
+.perframe-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: 6px;
+}
+.perframe-row.cur {
+  background: rgba(232, 163, 61, 0.09);
+}
+.perframe-row span {
+  font-size: 11px;
+  color: var(--muted);
+  flex: none;
+  width: 92px;
+}
+.perframe-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  font-size: 12px;
+}

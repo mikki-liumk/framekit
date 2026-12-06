@@ -66,6 +66,31 @@ export interface ExtractOptions {
   sceneThreshold: number;
 }
 
+/** 图上文字：尺寸按 240 宽的出图换算，导出时按实际边长缩放 */
+export interface TextSpec {
+  enabled: boolean;
+  /** 支持换行，最多两行建议 */
+  content: string;
+  /** 字号（240 宽下的像素） */
+  size: number;
+  color: string;
+  /** 描边宽度（240 宽下的像素），0 为不描边 */
+  stroke: number;
+  strokeColor: string;
+  position: TextPos;
+}
+
+export type TextPos =
+  | 'top-left'
+  | 'top'
+  | 'top-right'
+  | 'left'
+  | 'center'
+  | 'right'
+  | 'bottom-left'
+  | 'bottom'
+  | 'bottom-right';
+
 export interface ExportOptions {
   platform: 'wechat' | 'douyin';
   /** 出图风格：原图（默认）、AI 动漫风格，以及若干快速滤镜预设 */
@@ -90,4 +115,6 @@ export interface ExportOptions {
   bannerFrameId: number | null;
   /** 是否一并导出原图 */
   exportOriginals: boolean;
+  /** 图上文字 */
+  text: TextSpec;
 }
