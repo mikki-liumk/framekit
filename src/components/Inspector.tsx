@@ -33,7 +33,30 @@ function MeaningsInput({ value, onChange }: { value: string[]; onChange: (v: str
   );
 }
 
-export default function Inspector() {
+type GroupId = 'style' | 'text' | 'export';
+
+/** 右栏分区：一次只展开一组，默认只开「风格与加工」 */
+function Group({ id, title, badge, open, onToggle, children }: {
+  id: GroupId;
+  title: string;
+  badge?: string;
+  open: boolean;
+  onToggle: (id: GroupId) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`group ${open ? 'open' : ''}`}>
+      <button className="group-head" onClick={() => onToggle(id)} aria-expanded={open}>
+        <span className="group-title">{title}</span>
+        {badge && <em className="group-badge">{badge}</em>}
+        <i className="group-chev">{open ? '▾' : '▸'}</i>
+      </button>
+      {open && <div className="group-body">{children}</div>}
+    </section>
+  );
+}
+
+export default function Inspector({ focus }: { focus?: GroupId | null }) {
   const frames = useStore((s) => s.frames);
   const platform = useStore((s) => s.platform);
   const setPlatform = useStore((s) => s.setPlatform);
@@ -60,6 +83,13 @@ export default function Inspector() {
   /** 批量套用时默认不动已经单独调过的帧 */
   const [keepExceptions, setKeepExceptions] = useState(true);
   const [batchMsg, setBatchMsg] = useState('');
+  const [openGroup, setOpenGroup] = useState<Record<GroupId, boolean>>({ style: true, text: false, export: false });
+  const toggleGroup = (id: GroupId) =>
+    setOpenGroup((g) => ({ style: false, text: false, export: false, [id]: !g[id] }));
+  // 手机底部 tab 点「加工/导出」时直接展开对应分区
+  useEffect(() => {
+    if (focus) setOpenGroup({ style: false, text: false, export: false, [focus]: true });
+  }, [focus]);
 
   const selected = useMemo(
     () => frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time),
@@ -127,6 +157,14 @@ export default function Inspector() {
 
   return (
     <div className="inspector">
+      <div className="inspector-scroll">
+      <Group
+        id="style"
+        title="风格与加工"
+        badge={opts.style === 'original' ? '原图直出' : '已选画风'}
+        open={openGroup.style}
+        onToggle={toggleGroup}
+      >
       <section>
         <h3>平台</h3>
         <div className="seg">
@@ -195,7 +233,6 @@ export default function Inspector() {
         </div>
         <StylePicker onlyThis={onlyThis} />
         <CropBox />
-        <TextPanel />
         <label className="switch">
           <input
             type="checkbox"
@@ -284,33 +321,16 @@ export default function Inspector() {
         </div>
       </section>
 
-      <section>
-        <h3>封面与横幅取自</h3>
-        <select
-          value={opts.coverFrameId ?? selected[0]?.id ?? ''}
-          onChange={(e) => patchExport({ coverFrameId: Number(e.target.value) })}
-        >
-          {selected.map((f, i) => (
-            <option key={f.id} value={f.id}>
-              #{String(i + 1).padStart(2, '0')} · {fmt(f.time)}
-            </option>
-          ))}
-        </select>
-        {profile.assets.some((a) => a.key === 'banner') && (
-          <select
-            className="mt"
-            value={opts.bannerFrameId ?? selected[0]?.id ?? ''}
-            onChange={(e) => patchExport({ bannerFrameId: Number(e.target.value) })}
-          >
-            {selected.map((f, i) => (
-              <option key={f.id} value={f.id}>
-                横幅 · #{String(i + 1).padStart(2, '0')} · {fmt(f.time)}
-              </option>
-            ))}
-          </select>
-        )}
-      </section>
+      </Group>
 
+      <Group
+        id="text"
+        title="文字与文案"
+        badge={Object.keys(texts).length > 0 ? `${Object.keys(texts).length} 张单独写` : opts.text.enabled ? '已开' : undefined}
+        open={openGroup.text}
+        onToggle={toggleGroup}
+      >
+      <TextPanel />
       <section>
         <div className="section-head">
           <h3>投稿文案</h3>
@@ -358,6 +378,36 @@ export default function Inspector() {
         </label>
       </section>
 
+      </Group>
+
+      <Group id="export" title="封面与导出" badge={`${selected.length} 张`} open={openGroup.export} onToggle={toggleGroup}>
+      <section>
+        <h3>封面与横幅取自</h3>
+        <select
+          value={opts.coverFrameId ?? selected[0]?.id ?? ''}
+          onChange={(e) => patchExport({ coverFrameId: Number(e.target.value) })}
+        >
+          {selected.map((f, i) => (
+            <option key={f.id} value={f.id}>
+              #{String(i + 1).padStart(2, '0')} · {fmt(f.time)}
+            </option>
+          ))}
+        </select>
+        {profile.assets.some((a) => a.key === 'banner') && (
+          <select
+            className="mt"
+            value={opts.bannerFrameId ?? selected[0]?.id ?? ''}
+            onChange={(e) => patchExport({ bannerFrameId: Number(e.target.value) })}
+          >
+            {selected.map((f, i) => (
+              <option key={f.id} value={f.id}>
+                横幅 · #{String(i + 1).padStart(2, '0')} · {fmt(f.time)}
+              </option>
+            ))}
+          </select>
+        )}
+      </section>
+
       <section>
         <h3>导出检查</h3>
         <ul className="specs">
@@ -371,7 +421,10 @@ export default function Inspector() {
           ))}
         </ul>
       </section>
+      </Group>
+      </div>
 
+      <div className="export-bar">
       <button
         className="btn ghost wide preview-entry"
         disabled={selected.length === 0}
@@ -384,6 +437,7 @@ export default function Inspector() {
       <button className="btn primary wide" disabled={exporting || selected.length === 0} onClick={() => void runExport()}>
         {exporting ? '正在打包…' : `导出 ${selected.length} 张素材包`}
       </button>
+      </div>
 
       {previewOpen && (
         <PreviewWall onClose={() => setPreviewOpen(false)} onExport={() => void runExport()} />

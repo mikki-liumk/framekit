@@ -21,6 +21,7 @@ const Card = memo(function Card({ frame, active, single, onSelect, onActive, onE
   return (
     <div
       className={`card ${frame.selected ? 'sel' : ''} ${frame.excluded ? 'out' : ''} ${active ? 'active' : ''} tier-${frame.tier}`}
+      data-fid={frame.id}
       onClick={() => {
         onActive(frame.id);
         if (active) onSelect(frame.id);

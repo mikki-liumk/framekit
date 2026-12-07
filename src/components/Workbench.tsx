@@ -36,6 +36,47 @@ function Timeline() {
   );
 }
 
+/** 底部常驻的已选胶片条：点缩略图跳到网格里对应那张 */
+function Filmstrip() {
+  const frames = useStore((s) => s.frames);
+  const activeId = useStore((s) => s.activeId);
+  const setActive = useStore((s) => s.setActive);
+  const setFilter = useStore((s) => s.setFilter);
+  const selected = useMemo(
+    () => frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time),
+    [frames],
+  );
+  if (selected.length === 0) return null;
+  const jump = (id: number) => {
+    setActive(id);
+    const el = document.querySelector(`.card[data-fid="${id}"]`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  return (
+    <div className="filmstrip">
+      <div className="filmstrip-head">
+        <b>已选 {selected.length} 张</b>
+        <button className="link" onClick={() => setFilter('kept')}>
+          只看已选
+        </button>
+      </div>
+      <div className="filmstrip-track">
+        {selected.map((f, i) => (
+          <button
+            key={f.id}
+            className={`film ${f.id === activeId ? 'cur' : ''}`}
+            onClick={() => jump(f.id)}
+            title={`#${String(i + 1).padStart(2, '0')} · ${fmt(f.time)} · 跳到这张`}
+          >
+            <img src={f.thumb} alt="" />
+            <span>{String(i + 1).padStart(2, '0')}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Workbench() {
   const frames = useStore((s) => s.frames);
   const info = useStore((s) => s.info);
@@ -48,6 +89,21 @@ export default function Workbench() {
   const clearSelection = useStore((s) => s.clearSelection);
 
   const [rightOpen, setRightOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState<'frame' | 'style' | 'export'>('frame');
+  const exporting = useStore((s) => s.exporting);
+  const runExport = useStore((s) => s.runExport);
+  const goTab = (t: 'frame' | 'style' | 'export') => {
+    setMobileTab(t);
+    if (t === 'frame') {
+      setRightOpen(false);
+      // 手机上左栏是视频，抽帧 tab 直接跳到中间的选帧区
+      const center = document.querySelector('.panel.center');
+      if (center) center.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      setRightOpen(true);
+    }
+  };
   // 手机抽屉打开时锁住背景滚动
   useEffect(() => {
     if (!rightOpen) return;
@@ -67,8 +123,20 @@ export default function Workbench() {
     { id: 'unselected', label: '未选', count: frames.length - selected },
   ];
 
+  const pct = target > 0 ? Math.min(100, Math.round((selected / target) * 100)) : 0;
+
   return (
     <div className="workbench">
+      <div className={`work-strip ${selected === target ? 'done' : ''}`}>
+        <div className="work-progress" title={`已选 ${selected} 张，目标 ${target} 张`}>
+          <div style={{ width: `${pct}%` }} />
+        </div>
+        <span className="work-goal">
+          已选 <b>{selected}</b> / {target} 张
+          <em>{selected < target ? `还差 ${target - selected} 张` : selected === target ? '够了，可以导出' : `多了 ${selected - target} 张`}</em>
+        </span>
+      </div>
+
       <aside className="panel left">
         {info && <video className="preview" src={info.url} controls muted playsInline />}
         <div className="stat-row">
@@ -149,20 +217,40 @@ export default function Workbench() {
           </div>
         </div>
         <Grid />
+        <Filmstrip />
       </section>
 
       <aside className={`panel right ${rightOpen ? 'open' : ''}`}>
-        <button className="right-close btn ghost small" onClick={() => setRightOpen(false)}>
+        <button
+          className="right-close btn ghost small"
+          onClick={() => {
+            setRightOpen(false);
+            setMobileTab('frame');
+          }}
+        >
           收起加工面板
         </button>
-        <Inspector />
+        <Inspector focus={rightOpen && mobileTab !== 'frame' ? mobileTab : null} />
       </aside>
       {rightOpen && <div className="right-scrim" onClick={() => setRightOpen(false)} />}
-      {!rightOpen && (
-        <button className="right-toggle btn primary" onClick={() => setRightOpen(true)}>
-          加工与导出 · 已选 {selected}
+      <nav className="mobile-tabs">
+        <button className={mobileTab === 'frame' ? 'on' : ''} onClick={() => goTab('frame')}>
+          抽帧
         </button>
-      )}
+        <button className={mobileTab === 'style' && rightOpen ? 'on' : ''} onClick={() => goTab('style')}>
+          加工
+        </button>
+        <button className={mobileTab === 'export' && rightOpen ? 'on' : ''} onClick={() => goTab('export')}>
+          导出
+        </button>
+        <button
+          className="btn primary mobile-export"
+          disabled={selected === 0 || exporting}
+          onClick={() => void runExport()}
+        >
+          {exporting ? '打包中…' : `导出 ${selected} 张`}
+        </button>
+      </nav>
     </div>
   );
 }

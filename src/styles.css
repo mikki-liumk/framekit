@@ -2384,3 +2384,300 @@ select:focus {
 .batch-box p {
   margin: 8px 0 0;
 }
+
+/* ---------- C1 工作台三区 ---------- */
+.workbench {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.work-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.work-progress {
+  flex: 0 0 220px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.work-progress > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.work-strip.done .work-progress > div {
+  background: #5bd08a;
+}
+
+.work-goal {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.work-goal b {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.work-goal em {
+  font-style: normal;
+}
+
+.work-strip.done .work-goal em {
+  color: #5bd08a;
+}
+
+/* 已选胶片条 */
+.filmstrip {
+  position: sticky;
+  bottom: -14px;
+  z-index: 5;
+  margin: 0 -16px -14px;
+  padding: 8px 16px 10px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.filmstrip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.filmstrip-track {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.film {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  background: none;
+  cursor: pointer;
+}
+
+.film img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.film span {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  font-size: 9px;
+  line-height: 1.4;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.film.cur {
+  border-color: var(--accent);
+}
+
+/* 右栏折叠分区 */
+.group {
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.group-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.group.open .group-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.group-title {
+  flex: 1;
+  text-align: left;
+}
+
+.group-badge {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 1px 7px;
+}
+
+.group-chev {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.group-body {
+  padding: 0 12px 12px;
+}
+
+.group-body > section {
+  padding-top: 10px;
+}
+
+.group-body > section > h3 {
+  font-size: 11px;
+}
+
+/* 导出按钮常驻右栏底部 */
+.export-bar {
+  position: sticky;
+  bottom: -14px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px -14px -14px;
+  padding: 10px 14px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 960px) {
+  .work-strip {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .work-progress {
+    flex: 1 1 auto;
+  }
+  .filmstrip {
+    bottom: 0;
+    margin-bottom: 0;
+  }
+}
+
+/* ---------- C2 手机底部 tab ---------- */
+.mobile-tabs {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .app {
+    padding-bottom: 64px;
+  }
+  .mobile-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .mobile-tabs > button {
+    flex: 1;
+    padding: 9px 4px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .mobile-tabs > button.on {
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .mobile-tabs .mobile-export {
+    flex: 1.7;
+    font-size: 13px;
+    color: #14120e;
+  }
+  .panel.right {
+    height: calc(88vh - 58px);
+    bottom: 58px;
+  }
+  .right-scrim {
+    bottom: 58px;
+  }
+}
+
+/* 右栏：内容单独滚动，导出条固定在底部，不盖住风格选项 */
+.panel.right {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.inspector-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 14px 4px;
+}
+
+.export-bar {
+  position: static;
+  margin: 0;
+  padding: 10px 14px 14px;
+}
+
+.panel.right .right-close {
+  margin: 8px 10px 0 auto;
+}
+
+@media (max-width: 960px) {
+  .panel.right {
+    padding-bottom: 0;
+  }
+  .inspector-scroll {
+    padding-bottom: 12px;
+  }
+}
