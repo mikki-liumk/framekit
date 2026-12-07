@@ -2585,8 +2585,10 @@ select:focus {
     flex: 1 1 auto;
   }
   .filmstrip {
-    bottom: 0;
+    /* 让出底部导航，否则最后一行胶片被 tab 挡住 */
+    bottom: 58px;
     margin-bottom: 0;
+    box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.35);
   }
 }
 
