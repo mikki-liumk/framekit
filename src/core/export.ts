@@ -52,9 +52,74 @@ export interface ExportProgress {
   done: number;
   total: number;
   label: string;
+  /** 按当前速度估算的剩余秒数 */
+  etaSec?: number;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+// ---------- 风格结果缓存 ----------
+// 同一帧、同风格、同取景/微调/尺寸的 AI 结果直接复用，改文案重导不用重新推理。
+const styleCache = new Map<string, HTMLCanvasElement>();
+let styleCacheBytes = 0;
+const STYLE_CACHE_MAX_BYTES = 96 * 1024 * 1024;
+
+function cloneCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  c.getContext('2d')!.drawImage(src, 0, 0);
+  return c;
+}
+
+function styleKey(
+  video: HTMLVideoElement,
+  time: number,
+  opts: ExportOptions,
+  crop: Crop | undefined,
+  adj: Adjust | undefined,
+  size: number,
+): string {
+  const cropKey = crop ? `${crop.cx.toFixed(4)},${crop.cy.toFixed(4)},${crop.side.toFixed(4)}` : '-';
+  const adjKey = adj ? `${adj.brightness},${adj.contrast},${adj.flip ? 1 : 0}` : '-';
+  return [
+    video.src,
+    time.toFixed(3),
+    opts.style,
+    opts.styleStrength,
+    cropKey,
+    adjKey,
+    size,
+    opts.cutout ? 1 : 0,
+  ].join('|');
+}
+
+function readStyleCache(key: string): HTMLCanvasElement | null {
+  const hit = styleCache.get(key);
+  if (!hit) return null;
+  // LRU：命中后移到队尾
+  styleCache.delete(key);
+  styleCache.set(key, hit);
+  return cloneCanvas(hit);
+}
+
+function writeStyleCache(key: string, c: HTMLCanvasElement) {
+  const bytes = c.width * c.height * 4;
+  if (bytes > STYLE_CACHE_MAX_BYTES / 4) return;
+  if (styleCache.has(key)) {
+    const old = styleCache.get(key)!;
+    styleCacheBytes -= old.width * old.height * 4;
+    styleCache.delete(key);
+  }
+  styleCache.set(key, cloneCanvas(c));
+  styleCacheBytes += bytes;
+  while (styleCacheBytes > STYLE_CACHE_MAX_BYTES || styleCache.size > 40) {
+    const oldest = styleCache.keys().next().value as string;
+    const evicted = styleCache.get(oldest)!;
+    styleCacheBytes -= evicted.width * evicted.height * 4;
+    styleCache.delete(oldest);
+  }
+}
 
 function checkFile(blob: Blob, w: number, h: number, spec: AssetSpec): string[] {
   const issues: string[] = [];
@@ -119,10 +184,14 @@ export async function buildPackage(
   // 风格推理失败时整包不中断：回退原图并记一条提示，后续帧不再重试
   const styleWarnings = new Set<string>();
   let styleBroken = false;
-  async function safeStyle(c: HTMLCanvasElement, style: typeof opts.style, strength: number) {
+  async function safeStyle(c: HTMLCanvasElement, key: string) {
+    const cached = readStyleCache(key);
+    if (cached) return cached;
     if (styleBroken) return c;
     try {
-      return await styleImage(c, style, strength);
+      const out = await styleImage(c, opts.style, opts.styleStrength);
+      writeStyleCache(key, out);
+      return out;
     } catch (e) {
       styleBroken = true;
       styleWarnings.add(`风格处理失败，已回退原图：${(e as Error).message || '未知错误'}`);
@@ -188,7 +257,7 @@ export async function buildPackage(
             Math.max(size * 2, 240),
             getAdjust(frame.id),
           );
-          c = await safeStyle(c, opts.style, opts.styleStrength);
+          c = await safeStyle(c, styleKey(video, t, opts, crops[frame.id], getAdjust(frame.id), c.width));
           if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
           if (opts.text.enabled) c = addText(c, opts.text, texts[frame.id]);
           return c;
@@ -208,7 +277,10 @@ export async function buildPackage(
       });
     } else {
       let canvas = squareFromCrop(crops[frame.id], renderSize, opts.cutout, workSize, getAdjust(frame.id));
-      canvas = await safeStyle(canvas, opts.style, opts.styleStrength);
+      canvas = await safeStyle(
+        canvas,
+        styleKey(video, frame.time, opts, crops[frame.id], getAdjust(frame.id), canvas.width),
+      );
       // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
       if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
       // 文字最后画，保证清晰、不被风格处理糊掉
@@ -258,7 +330,10 @@ export async function buildPackage(
     await seekTo(video, src.time);
     const coverCut = opts.coverCutout;
     const coverSrc = squareFromCrop(crops[src.id], coverSpec.width, coverCut, workSize, getAdjust(src.id));
-    const c = await safeStyle(coverSrc, opts.style, opts.styleStrength);
+    const c = await safeStyle(
+      coverSrc,
+      styleKey(video, src.time, opts, crops[src.id], getAdjust(src.id), coverSrc.width),
+    );
     const blob = await canvasToBlob(c, 'image/png');
     const issues = checkFile(blob, coverSpec.width, coverSpec.height, coverSpec);
     if (!coverCut) issues.push('未抠图，封面要求透明底');
@@ -288,7 +363,11 @@ export async function buildPackage(
     const src = selected.find((f) => f.id === opts.bannerFrameId) ?? selected[0];
     await seekTo(video, src.time);
     const full = grabFrame(video, video.videoWidth, video.videoHeight);
-    const banner = await safeStyle(makeBanner(full, bannerSpec.width, bannerSpec.height), opts.style, opts.styleStrength);
+    const bannerSrc = makeBanner(full, bannerSpec.width, bannerSpec.height);
+    const banner = await safeStyle(
+      bannerSrc,
+      styleKey(video, src.time, opts, crops[src.id], getAdjust(src.id), bannerSrc.width) + '|banner',
+    );
     const blob = await canvasToBlob(banner, 'image/png');
     const issues = checkFile(blob, bannerSpec.width, bannerSpec.height, bannerSpec);
     files.push({

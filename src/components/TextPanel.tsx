@@ -115,6 +115,7 @@ export default function TextPanel() {
   const STYLE_KEYS: (keyof typeof text)[] = [
     'size', 'color', 'stroke', 'strokeColor', 'position', 'font', 'bg', 'bgColor',
     'shadow', 'wobble', 'vertical', 'gradient', 'color2', 'sticker', 'stickerColor',
+    'stickerTilt', 'stickerWaves',
   ];
   const set = (p: Partial<typeof text>) => {
     const styleChanged = Object.keys(p).some((k) => STYLE_KEYS.includes(k as keyof typeof text));
@@ -124,6 +125,34 @@ export default function TextPanel() {
   };
 
   const applyCustom = (c: CustomPreset) => patchExport({ text: { ...text, ...c.spec, enabled: true } });
+
+  const presetFileRef = useRef<HTMLInputElement>(null);
+  const exportPresets = () => {
+    const blob = new Blob([JSON.stringify(custom, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'framekit-text-presets.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const importPresets = async (file: File) => {
+    try {
+      const list = JSON.parse(await file.text()) as CustomPreset[];
+      if (!Array.isArray(list)) throw new Error('not array');
+      const merged = [...custom];
+      for (const c of list) {
+        if (!c || !c.id || !c.label || !c.spec) continue;
+        const i = merged.findIndex((x) => x.label === c.label);
+        if (i >= 0) merged[i] = c;
+        else merged.push(c);
+      }
+      setCustom(merged);
+      saveCustomPresets(merged);
+    } catch {
+      alert('导入失败：请选择本工具导出的预设 JSON 文件。');
+    }
+  };
 
   const saveCustom = () => {
     const label = presetName.trim() || `我的样式 ${custom.length + 1}`;
@@ -197,6 +226,25 @@ export default function TextPanel() {
               ＋ 把当前样式存为预设
             </button>
           )}
+          <div className="preset-io">
+            <button className="link" onClick={exportPresets} disabled={custom.length === 0}>
+              导出预设
+            </button>
+            <button className="link" onClick={() => presetFileRef.current?.click()}>
+              导入预设
+            </button>
+            <input
+              ref={presetFileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importPresets(f);
+                e.target.value = '';
+              }}
+            />
+          </div>
           <div className="text-preview-row">
             <canvas ref={canvasRef} width={240} height={240} className="text-preview" />
             <div className="text-preview-side">
@@ -268,6 +316,34 @@ export default function TextPanel() {
                 </label>
               )}
             </div>
+          )}
+          {text.sticker && (
+            <>
+              <label className="field compact">
+                <span>贴纸倾斜</span>
+                <input
+                  type="range"
+                  min={-10}
+                  max={10}
+                  step={0.5}
+                  value={text.stickerTilt ?? -2.6}
+                  onChange={(e) => set({ stickerTilt: Number(e.target.value) })}
+                />
+                <b>{(text.stickerTilt ?? -2.6).toFixed(1)}°</b>
+              </label>
+              <label className="field compact">
+                <span>波浪密度</span>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                  value={text.stickerWaves ?? 1}
+                  onChange={(e) => set({ stickerWaves: Number(e.target.value) })}
+                />
+                <b>{(text.stickerWaves ?? 1).toFixed(1)}×</b>
+              </label>
+            </>
           )}
           <label className="field compact">
             <span>字号</span>

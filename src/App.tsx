@@ -53,6 +53,7 @@ function ProgressOverlay() {
           <span>{pct}%</span>
           <span>
             {progress.done} / {progress.total}
+            {progress.etaSec && progress.etaSec >= 1 ? ` · 约剩 ${Math.ceil(progress.etaSec)} 秒` : ''}
           </span>
         </div>
         <button className="btn ghost small" onClick={() => (exporting ? cancelExport() : cancel())}>

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import Grid from './Grid';
 import Inspector from './Inspector';
@@ -47,6 +47,16 @@ export default function Workbench() {
   const adoptAll = useStore((s) => s.adoptAll);
   const clearSelection = useStore((s) => s.clearSelection);
 
+  const [rightOpen, setRightOpen] = useState(false);
+  // 手机抽屉打开时锁住背景滚动
+  useEffect(() => {
+    if (!rightOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [rightOpen]);
   const selected = frames.filter((f) => f.selected && !f.excluded).length;
   const filtered = frames.filter((f) => f.tier === 'filtered').length;
 
@@ -141,9 +151,18 @@ export default function Workbench() {
         <Grid />
       </section>
 
-      <aside className="panel right">
+      <aside className={`panel right ${rightOpen ? 'open' : ''}`}>
+        <button className="right-close btn ghost small" onClick={() => setRightOpen(false)}>
+          收起加工面板
+        </button>
         <Inspector />
       </aside>
+      {rightOpen && <div className="right-scrim" onClick={() => setRightOpen(false)} />}
+      {!rightOpen && (
+        <button className="right-toggle btn primary" onClick={() => setRightOpen(true)}>
+          加工与导出 · 已选 {selected}
+        </button>
+      )}
     </div>
   );
 }

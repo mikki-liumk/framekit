@@ -98,6 +98,10 @@ export interface TextSpec {
   /** 波浪边贴纸底 */
   sticker: boolean;
   stickerColor: string;
+  /** 贴纸倾斜角度（度），默认 -2.6 */
+  stickerTilt?: number;
+  /** 波浪密度倍数，1 为自动，默认 1 */
+  stickerWaves?: number;
 }
 
 export type TextPos =

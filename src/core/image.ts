@@ -811,7 +811,7 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
       : (out.height - boxH) / 2;
 
   // 贴纸整体轻微歪一点，更像贴上去的
-  const tilt = spec.sticker ? -0.045 : 0;
+  const tilt = spec.sticker ? ((spec.stickerTilt ?? -2.6) * Math.PI) / 180 : 0;
   if (tilt) {
     ctx.save();
     ctx.translate(boxLeft + boxW / 2, boxTop + boxH / 2);
@@ -825,7 +825,8 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
     ctx.shadowBlur = 8 * scale;
     ctx.shadowOffsetY = 3 * scale;
     ctx.fillStyle = spec.stickerColor;
-    const waves = Math.max(10, Math.round((2 * (boxW + boxH)) / (size * 1.5)));
+    const baseWaves = (2 * (boxW + boxH)) / (size * 1.5);
+    const waves = Math.max(6, Math.round(baseWaves * (spec.stickerWaves ?? 1)));
     wavyPath(ctx, boxLeft, boxTop, boxW, boxH, boxH * 0.18, size * 0.075, waves);
     ctx.fill();
     ctx.restore();

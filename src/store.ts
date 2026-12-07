@@ -49,7 +49,7 @@ interface State {
   sorting: 'time' | 'score';
 
   extract: ExtractOptions;
-  progress: { done: number; total: number; label: string } | null;
+  progress: { done: number; total: number; label: string; etaSec?: number } | null;
   crops: Record<number, Crop>;
   adjust: Record<number, Adjust>;
   /** 单帧文字覆盖：没填就沿用全局文字 */
@@ -449,6 +449,7 @@ export const useStore = create<State>((set, get) => ({
     const { frames, exportOptions, platform, copy } = get();
     if (!v) return;
     set({ exporting: true, error: null, result: null });
+    const startedAt = performance.now();
     exportAbort = { aborted: false };
     const signal = exportAbort;
     try {
@@ -459,7 +460,11 @@ export const useStore = create<State>((set, get) => ({
         opts,
         PROFILES[platform],
         copy,
-        (p) => set({ progress: p }),
+        (p) => {
+          const elapsed = (performance.now() - startedAt) / 1000;
+          const etaSec = p.done > 0 && p.total > p.done ? (elapsed / p.done) * (p.total - p.done) : 0;
+          set({ progress: { ...p, etaSec } });
+        },
         get().crops,
         () => signal.aborted,
         get().adjust,

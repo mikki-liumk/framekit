@@ -1,0 +1,15 @@
+{
+  "name": "抽帧台 · 视频转表情包",
+  "short_name": "抽帧台",
+  "description": "视频抽帧、推荐留用、加字加工、一键导出微信/抖音表情包素材。视频全程不出本机。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#14120e",
+  "theme_color": "#14120e",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

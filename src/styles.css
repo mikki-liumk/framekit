@@ -1528,3 +1528,70 @@ select:focus {
   gap: 14px;
   flex-wrap: wrap;
 }
+
+.preset-io {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+}
+.preset-io .link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 手机端：右栏改成底部抽屉，平时只留一个按钮 */
+.right-toggle,
+.right-close,
+.right-scrim {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .panel.right {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 88vh;
+    z-index: 40;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+    transform: translateY(102%);
+    transition: transform 0.22s ease;
+    padding-bottom: 24px;
+  }
+  .panel.right.open {
+    transform: translateY(0);
+  }
+  .right-close {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 0 10px auto;
+    background: var(--panel);
+  }
+  .right-toggle {
+    display: block;
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 30;
+    padding: 10px 16px;
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  .right-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .panel.left .preview {
+    max-height: 220px;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  }
+}
