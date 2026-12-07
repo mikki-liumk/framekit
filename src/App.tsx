@@ -26,7 +26,7 @@ function Header() {
           <path d="M12 9.5v13l10.5-6.5z" fill="#14120E" />
         </svg>
         <div>
-          <div className="brand-name">抽帧台</div>
+          <div className="brand-name">抽个表情</div>
           <div className="brand-sub">视频 → 表情包，全程不出本机</div>
         </div>
       </div>
@@ -142,7 +142,7 @@ export default function App() {
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
-    document.title = '抽帧台 · 视频转表情包';
+    document.title = '抽个表情 · 视频转表情包';
     void useStore.getState().checkSaved();
   }, []);
 
