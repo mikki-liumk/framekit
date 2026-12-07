@@ -5,18 +5,18 @@
 }
 
 :root {
-  --bg: #100f0d;
-  --panel: #171512;
-  --panel-2: #1d1a16;
-  --line: #2b2721;
-  --line-soft: #221f1a;
-  --text: #ede7da;
-  --muted: #8e8677;
-  --accent: #e8a33d;
-  --accent-dim: rgba(232, 163, 61, 0.14);
-  --danger: #d9694f;
-  --ok: #74b06c;
-  --radius: 10px;
+  --bg: #f7f1fb;
+  --panel: #fffdfe;
+  --panel-2: #f7effe;
+  --line: #eadcf6;
+  --line-soft: #f2e9fa;
+  --text: #46355c;
+  --muted: #8d7ba3;
+  --accent: #7b61ff;
+  --accent-dim: rgba(123, 97, 255, 0.12);
+  --danger: #e05a86;
+  --ok: #2fae86;
+  --radius: 16px;
   --font: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
 }
@@ -33,7 +33,11 @@ body,
 }
 
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(1200px 700px at 8% -10%, #ffe1f1 0%, transparent 55%),
+    radial-gradient(1000px 700px at 100% 0%, #e3e6ff 0%, transparent 55%),
+    linear-gradient(160deg, #fbf3fa 0%, #f4effc 50%, #eef7ff 100%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font);
   font-size: 14px;
@@ -127,7 +131,7 @@ body {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #171208;
+  color: #fff;
   font-weight: 600;
 }
 
@@ -191,19 +195,20 @@ body {
 
 .dropzone {
   width: min(620px, 100%);
-  border: 1.5px dashed #3a342a;
-  border-radius: 18px;
+  border: 1.5px dashed #d6c4f0;
+  border-radius: 26px;
   padding: 56px 32px;
+  box-shadow: 0 24px 60px rgba(123, 97, 255, 0.10);
   text-align: center;
   cursor: pointer;
-  background: radial-gradient(circle at 50% 0%, rgba(232, 163, 61, 0.07), transparent 60%), var(--panel);
+  background: radial-gradient(circle at 50% 0%, rgba(123, 97, 255, 0.07), transparent 60%), var(--panel);
   transition: all 0.2s ease;
 }
 
 .dropzone:hover,
 .dropzone.over {
   border-color: var(--accent);
-  background: radial-gradient(circle at 50% 0%, rgba(232, 163, 61, 0.16), transparent 65%), var(--panel);
+  background: radial-gradient(circle at 50% 0%, rgba(123, 97, 255, 0.16), transparent 65%), var(--panel);
 }
 
 .dropzone-icon {
@@ -552,7 +557,7 @@ select:focus {
 
 .tl.cur {
   opacity: 1;
-  box-shadow: 0 0 0 2px rgba(232, 163, 61, 0.4);
+  box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.4);
 }
 
 .toolbar {
@@ -663,7 +668,7 @@ select:focus {
 }
 
 .card.active {
-  box-shadow: 0 0 0 2px rgba(232, 163, 61, 0.35);
+  box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.35);
 }
 
 .card.out {
@@ -701,7 +706,7 @@ select:focus {
 .tag {
   font-size: 10px;
   background: var(--accent);
-  color: #171208;
+  color: #fff;
   padding: 2px 6px;
   border-radius: 4px;
   font-weight: 600;
@@ -713,7 +718,7 @@ select:focus {
   left: 0;
   right: 0;
   padding: 14px 7px 5px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+  background: linear-gradient(to top, rgba(74, 59, 92, 0.75), transparent);
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -749,7 +754,7 @@ select:focus {
 .check.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #171208;
+  color: #fff;
   font-weight: 700;
 }
 
@@ -838,7 +843,7 @@ select:focus {
 
 .seg button.on {
   background: var(--accent);
-  color: #171208;
+  color: #fff;
   font-weight: 600;
 }
 
@@ -881,7 +886,7 @@ select:focus {
 
 .switch input:checked::after {
   transform: translateX(15px);
-  background: #171208;
+  background: #fff;
 }
 
 .mt {
@@ -1059,7 +1064,7 @@ select:focus {
 .crop-rect {
   position: absolute;
   border: 1.5px solid var(--accent);
-  background: rgba(232, 163, 61, 0.08);
+  background: rgba(123, 97, 255, 0.08);
   cursor: grab;
   touch-action: none;
 }
@@ -1414,7 +1419,7 @@ select:focus {
 .pos-grid button.on {
   border-color: var(--accent);
   color: var(--accent);
-  background: rgba(232, 163, 61, 0.1);
+  background: rgba(123, 97, 255, 0.1);
 }
 .perframe-list {
   max-height: 210px;
@@ -1432,7 +1437,7 @@ select:focus {
   border-radius: 6px;
 }
 .perframe-row.cur {
-  background: rgba(232, 163, 61, 0.09);
+  background: rgba(123, 97, 255, 0.09);
 }
 .perframe-row span {
   font-size: 11px;
@@ -1465,7 +1470,7 @@ select:focus {
 .preset-chip.on {
   border-color: var(--accent);
   color: var(--accent);
-  background: rgba(232, 163, 61, 0.12);
+  background: rgba(123, 97, 255, 0.12);
 }
 .text-font-row {
   display: flex;
@@ -1555,7 +1560,7 @@ select:focus {
     height: 88vh;
     z-index: 40;
     border-radius: 14px 14px 0 0;
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 -12px 40px rgba(74, 59, 92, 0.55);
     transform: translateY(102%);
     transition: transform 0.22s ease;
     padding-bottom: 24px;
@@ -1579,14 +1584,14 @@ select:focus {
     z-index: 30;
     padding: 10px 16px;
     border-radius: 999px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 6px 20px rgba(74, 59, 92, 0.45);
   }
   .right-scrim {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 35;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(74, 59, 92, 0.45);
   }
   .panel.left .preview {
     max-height: 220px;
@@ -1618,7 +1623,7 @@ select:focus {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 30px 80px rgba(74, 59, 92, 0.5);
 }
 
 .pv-head {
@@ -1670,7 +1675,7 @@ select:focus {
 
 .pv-tabs button.on {
   background: var(--accent);
-  color: #14120e;
+  color: #fff;
   font-weight: 600;
 }
 
@@ -1720,8 +1725,8 @@ select:focus {
 .checker {
   background-color: #d9d5cc;
   background-image:
-    linear-gradient(45deg, rgba(0, 0, 0, 0.12) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.12) 75%),
-    linear-gradient(45deg, rgba(0, 0, 0, 0.12) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.12) 75%);
+    linear-gradient(45deg, rgba(74, 59, 92, 0.12) 25%, transparent 25%, transparent 75%, rgba(74, 59, 92, 0.12) 75%),
+    linear-gradient(45deg, rgba(74, 59, 92, 0.12) 25%, transparent 25%, transparent 75%, rgba(74, 59, 92, 0.12) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 8px 8px;
 }
@@ -1746,7 +1751,7 @@ select:focus {
   left: 6px;
   top: 6px;
   font: 600 10px var(--mono);
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(74, 59, 92, 0.55);
   color: #fff;
   padding: 1px 5px;
   border-radius: 5px;
@@ -1757,7 +1762,7 @@ select:focus {
   right: 6px;
   bottom: 6px;
   font: 600 9px var(--mono);
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(74, 59, 92, 0.55);
   color: #fff;
   padding: 1px 4px;
   border-radius: 4px;
@@ -1821,8 +1826,8 @@ select:focus {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: #e8a33d;
-  color: #14120e;
+  background: var(--accent);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2061,7 +2066,7 @@ select:focus {
 
 .preview-entry {
   border-style: dashed;
-  border-color: rgba(232, 163, 61, 0.5);
+  border-color: rgba(123, 97, 255, 0.5);
   color: var(--accent);
 }
 
@@ -2077,7 +2082,7 @@ select:focus {
 }
 
 .pv-dot.mid {
-  background: #e8a33d;
+  background: var(--accent);
 }
 
 .pv-dot.high {
@@ -2102,7 +2107,7 @@ select:focus {
 }
 
 .pv-score-card.mid {
-  --risk-color: #e8a33d;
+  --risk-color: var(--accent);
 }
 
 .pv-score-card.high {
@@ -2201,7 +2206,7 @@ select:focus {
 }
 
 .pv-issues li.risk-mid {
-  border-left-color: #e8a33d;
+  border-left-color: var(--accent);
 }
 
 .pv-issues li.risk-low {
@@ -2224,7 +2229,7 @@ select:focus {
 }
 
 .risk-mid .pv-risk-chip {
-  background: rgba(232, 163, 61, 0.16);
+  background: rgba(123, 97, 255, 0.16);
   color: #f0b968;
 }
 
@@ -2317,7 +2322,7 @@ select:focus {
 }
 
 .entry-risk.mid {
-  background: rgba(232, 163, 61, 0.16);
+  background: rgba(123, 97, 255, 0.16);
   color: #f0b968;
 }
 
@@ -2494,7 +2499,7 @@ select:focus {
   padding: 0 3px;
   border-radius: 3px;
   color: #fff;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(74, 59, 92, 0.55);
 }
 
 .film.cur {
@@ -2588,7 +2593,7 @@ select:focus {
     /* 让出底部导航，否则最后一行胶片被 tab 挡住 */
     bottom: 58px;
     margin-bottom: 0;
-    box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 -8px 18px rgba(74, 59, 92, 0.35);
   }
 }
 
@@ -2631,7 +2636,7 @@ select:focus {
   .mobile-tabs .mobile-export {
     flex: 1.7;
     font-size: 13px;
-    color: #14120e;
+    color: #fff;
   }
   .panel.right {
     height: calc(88vh - 58px);
@@ -2733,7 +2738,7 @@ select:focus {
   border: 1px solid var(--accent);
   border-radius: 10px;
   background: var(--panel);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(74, 59, 92, 0.45);
   font-size: 12px;
 }
 
@@ -2741,7 +2746,7 @@ select:focus {
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
-  color: #14120e;
+  color: #fff;
   padding: 4px 10px;
   font-size: 12px;
   cursor: pointer;
@@ -2946,5 +2951,52 @@ select:focus {
   }
   .header-right .btn {
     padding: 6px 10px;
+  }
+}
+
+.only-mobile {
+  display: none;
+}
+
+/* ---------- 糖果马卡龙主题细节 ---------- */
+.header {
+  background: rgba(255, 253, 254, 0.82);
+  backdrop-filter: blur(10px);
+}
+
+.card {
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(123, 97, 255, 0.10);
+}
+
+.card.sel {
+  box-shadow: 0 10px 26px rgba(123, 97, 255, 0.24);
+}
+
+.panel.left,
+.panel.right {
+  box-shadow: 0 12px 32px rgba(123, 97, 255, 0.08);
+  border-radius: var(--radius);
+}
+
+.btn {
+  border-radius: 12px;
+}
+
+.btn.primary {
+  box-shadow: 0 8px 20px rgba(123, 97, 255, 0.28);
+}
+
+.timeline {
+  border-radius: 12px;
+}
+
+@media (max-width: 960px) {
+  /* 手机上左栏会被压成一条，直接收起；抽法按钮移到顶部进度条 */
+  .panel.left {
+    display: none;
+  }
+  .only-mobile {
+    display: inline-flex;
   }
 }

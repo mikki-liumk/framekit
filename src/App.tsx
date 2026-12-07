@@ -21,10 +21,7 @@ function Header() {
   return (
     <header className="header">
       <div className="brand">
-        <svg viewBox="0 0 32 32" className="brand-mark" aria-hidden>
-          <rect width="32" height="32" rx="8" fill="#E8A33D" />
-          <path d="M12 9.5v13l10.5-6.5z" fill="#14120E" />
-        </svg>
+        <img src="/icons/logo.svg" className="brand-mark" alt="" aria-hidden />
         <div>
           <div className="brand-name">抽个表情</div>
           <div className="brand-sub">视频 → 表情包，全程不出本机</div>

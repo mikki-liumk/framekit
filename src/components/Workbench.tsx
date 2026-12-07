@@ -148,6 +148,9 @@ export default function Workbench() {
           已选 <b>{selected}</b> / {target} 张
           <em>{selected < target ? `还差 ${target - selected} 张` : selected === target ? '够了，可以导出' : `多了 ${selected - target} 张`}</em>
         </span>
+        <button className="btn ghost small only-mobile" onClick={() => useStore.setState({ stage: 'settings' })}>
+          抽法
+        </button>
       </div>
 
       <aside className="panel left">
