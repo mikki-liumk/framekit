@@ -42,6 +42,10 @@ export interface ExportResult {
   report: string;
   /** 整包层面的问题：张数、文案、含义词 */
   packIssues: string[];
+  /** 导出后改了设置，结果还在但已经过期 */
+  stale?: boolean;
+  /** 处理过程中的降级提示，比如风格推理失败回退原图 */
+  warnings?: string[];
 }
 
 export interface ExportProgress {
@@ -112,6 +116,20 @@ export async function buildPackage(
   /** 最近一次抠图去掉的画面比例，用来提示是否误伤主体 */
   let lastCutoutRemoved = 0;
 
+  // 风格推理失败时整包不中断：回退原图并记一条提示，后续帧不再重试
+  const styleWarnings = new Set<string>();
+  let styleBroken = false;
+  async function safeStyle(c: HTMLCanvasElement, style: typeof opts.style, strength: number) {
+    if (styleBroken) return c;
+    try {
+      return await styleImage(c, style, strength);
+    } catch (e) {
+      styleBroken = true;
+      styleWarnings.add(`风格处理失败，已回退原图：${(e as Error).message || '未知错误'}`);
+      return c;
+    }
+  }
+
   /** 按取景框从原分辨率截正方形；没有取景框时退回自动居中裁切 */
   function squareFromCrop(
     crop: Crop | undefined,
@@ -170,7 +188,7 @@ export async function buildPackage(
             Math.max(size * 2, 240),
             getAdjust(frame.id),
           );
-          c = await styleImage(c, opts.style, opts.styleStrength);
+          c = await safeStyle(c, opts.style, opts.styleStrength);
           if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
           if (opts.text.enabled) c = addText(c, opts.text, texts[frame.id]);
           return c;
@@ -190,7 +208,7 @@ export async function buildPackage(
       });
     } else {
       let canvas = squareFromCrop(crops[frame.id], renderSize, opts.cutout, workSize, getAdjust(frame.id));
-      canvas = await styleImage(canvas, opts.style, opts.styleStrength);
+      canvas = await safeStyle(canvas, opts.style, opts.styleStrength);
       // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
       if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
       // 文字最后画，保证清晰、不被风格处理糊掉
@@ -240,7 +258,7 @@ export async function buildPackage(
     await seekTo(video, src.time);
     const coverCut = opts.coverCutout;
     const coverSrc = squareFromCrop(crops[src.id], coverSpec.width, coverCut, workSize, getAdjust(src.id));
-    const c = await styleImage(coverSrc, opts.style, opts.styleStrength);
+    const c = await safeStyle(coverSrc, opts.style, opts.styleStrength);
     const blob = await canvasToBlob(c, 'image/png');
     const issues = checkFile(blob, coverSpec.width, coverSpec.height, coverSpec);
     if (!coverCut) issues.push('未抠图，封面要求透明底');
@@ -270,7 +288,7 @@ export async function buildPackage(
     const src = selected.find((f) => f.id === opts.bannerFrameId) ?? selected[0];
     await seekTo(video, src.time);
     const full = grabFrame(video, video.videoWidth, video.videoHeight);
-    const banner = await styleImage(makeBanner(full, bannerSpec.width, bannerSpec.height), opts.style, opts.styleStrength);
+    const banner = await safeStyle(makeBanner(full, bannerSpec.width, bannerSpec.height), opts.style, opts.styleStrength);
     const blob = await canvasToBlob(banner, 'image/png');
     const issues = checkFile(blob, bannerSpec.width, bannerSpec.height, bannerSpec);
     files.push({
@@ -333,7 +351,7 @@ export async function buildPackage(
   if (!copy.title.trim()) packIssues.push('还没填表情名称');
   if (!copy.copyright.trim()) packIssues.push('还没填版权信息');
 
-  const report = buildReport(selected, files, profile, copy, opts, packIssues);
+  const report = buildReport(selected, files, profile, copy, opts, packIssues, [...styleWarnings]);
   files.push({
     path: '投稿信息.md',
     blob: new Blob([report], { type: 'text/markdown' }),
@@ -369,6 +387,7 @@ export async function buildPackage(
     zipName: `${profile.id}-sticker-pack-${selected.length}.zip`,
     report,
     packIssues,
+    warnings: [...styleWarnings],
   };
 }
 
@@ -389,6 +408,7 @@ function buildReport(
   copy: CopyInfo,
   opts: ExportOptions,
   packIssues: string[] = [],
+  warnings: string[] = [],
 ): string {
   const bad = files.filter((f) => !f.ok);
   const lines: string[] = [];
@@ -416,6 +436,12 @@ function buildReport(
   } else {
     for (const f of bad) lines.push(`- ${f.path}：${f.issues.join('；')}`);
     for (const p of packIssues) lines.push(`- 整包：${p}`);
+  }
+  if (warnings.length > 0) {
+    lines.push('');
+    lines.push('## 处理提示');
+    lines.push('');
+    for (const w of warnings) lines.push(`- ${w}`);
   }
   lines.push('');
   lines.push('## 平台规范要点');

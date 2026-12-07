@@ -87,6 +87,30 @@ export default function Workbench() {
 
       <section className="panel center">
         <Timeline />
+        {(() => {
+          const picks = frames.filter((f) => f.tier === 'pick').length;
+          if (!(picks > 0 && picks < target)) return null;
+          const fill = () => {
+            const chosen = new Set(frames.filter((f) => f.selected && !f.excluded).map((f) => f.id));
+            const need = target - chosen.size;
+            if (need <= 0) return;
+            const extra = frames
+              .filter((f) => !f.selected && !f.excluded)
+              .sort((a, b) => b.score - a.score)
+              .slice(0, need);
+            for (const f of extra) chosen.add(f.id);
+            useStore.setState({ frames: frames.map((f) => (chosen.has(f.id) ? { ...f, selected: true } : f)) });
+          };
+          return (
+            <p className="muted small">
+              画面差异够大的只有 {picks} 张，推荐已按「不重复优先」给满；其余帧几乎相同，可在「全部」里自选，
+              <button className="link" onClick={fill}>
+                仍要凑满 {target} 张
+              </button>
+              。
+            </p>
+          );
+        })()}
         <div className="toolbar">
           <div className="tabs">
             {tabs.map((t) => (

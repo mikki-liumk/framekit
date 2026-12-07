@@ -28,9 +28,17 @@ export function recommend(frames: Frame[], target: number, duration: number): Re
   const picked: Frame[] = [];
   const minGap = duration / Math.max(1, target) / 2.6;
 
+  // 先按「画面相似度」粗聚类，估计这段视频到底有几个不同画面；
+  // 画面不够多时少推荐，而不是拿几乎相同的帧凑数。
+  const clusters: Frame[] = [];
+  for (const f of byQuality) {
+    if (!clusters.some((c) => hamming(c.hash, f.hash) < 6)) clusters.push(f);
+  }
+  const cap = Math.min(target, clusters.length);
+
   // 第一轮：质量优先，差异 + 间隔约束
   for (const f of byQuality) {
-    if (picked.length >= target) break;
+    if (picked.length >= cap) break;
     if (f.score < 18) continue;
     const tooSimilar = picked.some((p) => hamming(p.hash, f.hash) < 8);
     if (tooSimilar) continue;
@@ -40,9 +48,9 @@ export function recommend(frames: Frame[], target: number, duration: number): Re
   }
 
   // 第二轮：放宽时间约束，只保差异，补齐数量
-  if (picked.length < target) {
+  if (picked.length < cap) {
     for (const f of byQuality) {
-      if (picked.length >= target) break;
+      if (picked.length >= cap) break;
       if (picked.some((p) => p.id === f.id)) continue;
       if (f.score < 12) continue;
       if (picked.some((p) => hamming(p.hash, f.hash) < 6)) continue;
@@ -50,11 +58,15 @@ export function recommend(frames: Frame[], target: number, duration: number): Re
     }
   }
 
-  // 第三轮：还不够就纯按分数补
-  if (picked.length < target) {
-    for (const f of byQuality) {
-      if (picked.length >= target) break;
-      if (picked.some((p) => p.id === f.id)) continue;
+  // 第三轮：差异不够时按「与已选帧最不相似」的顺序补，几乎相同的帧不硬塞
+  if (picked.length < cap) {
+    const rest = enriched
+      .filter((f) => !picked.some((p) => p.id === f.id) && f.score >= 12)
+      .map((f) => ({ f, d: Math.min(...picked.map((p) => hamming(p.hash, f.hash))) }))
+      .filter((x) => x.d >= 1)
+      .sort((a, b) => b.d - a.d || b.f.score - a.f.score);
+    for (const { f } of rest) {
+      if (picked.length >= cap) break;
       picked.push(f);
     }
   }

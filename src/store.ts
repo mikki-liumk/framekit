@@ -3,6 +3,9 @@ import { openVideo } from './core/video';
 import { extractFrames } from './core/extract';
 import { recommend } from './core/select';
 import { buildPackage, type CopyInfo, type ExportResult } from './core/export';
+
+/** 设置变了，保留上一次导出结果但标成过期，用户不用重新导一次才能拿到旧包 */
+const markStale = (r: ExportResult | null): ExportResult | null => (r ? { ...r, stale: true } : null);
 import { PROFILES } from './core/platforms';
 import { clearSession, loadSession, saveSession, type Session } from './core/session';
 import type { Adjust, Crop, ExtractOptions, ExportOptions, Frame, Strategy, VideoInfo } from './core/types';
@@ -404,27 +407,27 @@ export const useStore = create<State>((set, get) => ({
     set({ frames: get().frames.map((f) => ({ ...f, selected: false })), manual });
   },
 
-  patchExport: (p) => set({ exportOptions: { ...get().exportOptions, ...p }, result: null }),
+  patchExport: (p) => set({ exportOptions: { ...get().exportOptions, ...p }, result: markStale(get().result) }),
 
   setCrop: (id, crop) => {
     const next = { ...get().crops };
     if (crop) next[id] = crop;
     else delete next[id];
-    set({ crops: next, result: null });
+    set({ crops: next, result: markStale(get().result) });
   },
 
   setFrameText: (id, text) => {
     const next = { ...get().texts };
     if (text.trim()) next[id] = text;
     else delete next[id];
-    set({ texts: next, result: null });
+    set({ texts: next, result: markStale(get().result) });
   },
 
   setAdjust: (id, adj) => {
     const next = { ...get().adjust };
     if (adj) next[id] = adj;
     else delete next[id];
-    set({ adjust: next, result: null });
+    set({ adjust: next, result: markStale(get().result) });
   },
   patchCopy: (p) => set({ copy: { ...get().copy, ...p } }),
 

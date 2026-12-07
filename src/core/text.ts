@@ -52,7 +52,7 @@ export const FONTS: FontDef[] = [
   },
 ];
 
-export type PresetId = 'classic' | 'yellow' | 'capsule' | 'shadow' | 'red' | 'marker' | 'gradient' | 'sticker' | 'vertical';
+export type PresetId = 'classic' | 'yellow' | 'capsule' | 'shadow' | 'red' | 'marker' | 'gradient' | 'sticker' | 'vertical' | 'custom';
 
 export interface TextPreset {
   id: PresetId;

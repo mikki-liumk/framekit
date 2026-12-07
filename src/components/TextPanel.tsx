@@ -111,7 +111,17 @@ export default function TextPanel() {
     adj.flip,
   ]);
 
-  const set = (p: Partial<typeof text>) => patchExport({ text: { ...text, ...p } });
+  // 手动改任何样式字段后取消预设高亮，避免让人以为还是原预设
+  const STYLE_KEYS: (keyof typeof text)[] = [
+    'size', 'color', 'stroke', 'strokeColor', 'position', 'font', 'bg', 'bgColor',
+    'shadow', 'wobble', 'vertical', 'gradient', 'color2', 'sticker', 'stickerColor',
+  ];
+  const set = (p: Partial<typeof text>) => {
+    const styleChanged = Object.keys(p).some((k) => STYLE_KEYS.includes(k as keyof typeof text));
+    patchExport({
+      text: { ...text, ...p, ...(styleChanged && !('preset' in p) ? { preset: 'custom' as const } : {}) },
+    });
+  };
 
   const applyCustom = (c: CustomPreset) => patchExport({ text: { ...text, ...c.spec, enabled: true } });
 
@@ -119,7 +129,8 @@ export default function TextPanel() {
     const label = presetName.trim() || `我的样式 ${custom.length + 1}`;
     const { content: _c, enabled: _e, ...spec } = text;
     const item: CustomPreset = { id: `c${Date.now()}`, label: label.slice(0, 8), spec };
-    const list = [...custom, item];
+    // 同名样式直接覆盖，避免列表里堆一串同名 chip
+    const list = [...custom.filter((c) => c.label !== item.label), item];
     setCustom(list);
     saveCustomPresets(list);
     setPresetName('');
@@ -239,6 +250,9 @@ export default function TextPanel() {
               <span>贴纸边</span>
             </label>
           </div>
+          {text.vertical && text.content.split('\n').some((l) => Array.from(l).length > 8) && (
+            <p className="muted small">竖排一列最多约 8 个字，再多会自动缩小；长句建议回车分成两列。</p>
+          )}
           {(text.gradient || text.sticker) && (
             <div className="text-colors">
               {text.gradient && (

@@ -261,9 +261,19 @@ export default function Inspector() {
       {result && (
         <section className="result">
           <h3>导出完成</h3>
+          {result.stale && <p className="warn">设置已修改，下面是上一次的导出结果，重新导出后更新。</p>}
           <a className="btn primary wide" href={zipUrl ?? '#'} download={result.zipName}>
             下载 {result.zipName}
           </a>
+          {result.warnings && result.warnings.length > 0 && (
+            <ul className="packcheck">
+              {result.warnings.map((w) => (
+                <li key={w} className="bad">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="packcheck">
             {result.packIssues.length === 0 ? (
               <li className="ok">整包检查通过：张数、文案、含义词都对得上</li>
