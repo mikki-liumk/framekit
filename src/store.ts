@@ -227,6 +227,33 @@ export const useStore = create<State>((set, get) => ({
   },
 
   reset: () => {
+    const s = get();
+    // 回首页前先把现场落盘，首页「接着做」才能立刻找到
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    const keep =
+      s.stage !== 'import' && s.frames.length > 0 && sourceFile
+        ? saveSession({
+            savedAt: Date.now(),
+            fileName: s.info?.fileName ?? '',
+            fileSize: sourceFile.size,
+            video: sourceFile,
+            info: s.info ? { ...s.info, url: '' } : { duration: 0, width: 0, height: 0, fileName: '', url: '' },
+            frames: s.frames,
+            manual: s.manual,
+            crops: s.crops,
+            adjust: s.adjust,
+            texts: s.texts,
+            looks: s.looks,
+            copy: s.copy,
+            exportOptions: s.exportOptions,
+            target: s.target,
+            platform: s.platform,
+            stage: 'work',
+          }).catch(() => undefined)
+        : Promise.resolve();
     abort?.abort();
     if (videoEl) URL.revokeObjectURL(videoEl.src);
     videoEl = null;
@@ -247,6 +274,7 @@ export const useStore = create<State>((set, get) => ({
       activeId: null,
       copy: { title: '', intro: '', copyright: '', meanings: [] },
     });
+    void keep.then(() => get().checkSaved());
   },
 
   checkSaved: async () => {

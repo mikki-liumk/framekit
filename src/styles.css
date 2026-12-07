@@ -2920,3 +2920,31 @@ select:focus {
 .sc-card .btn {
   margin-top: 14px;
 }
+
+/* 回首页确认 */
+.confirm-card {
+  max-width: 420px;
+  text-align: left;
+}
+
+.confirm-text {
+  margin: 10px 0 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .header .hide-sm {
+    display: none;
+  }
+  .header-right .btn {
+    padding: 6px 10px;
+  }
+}

@@ -9,6 +9,14 @@ function Header() {
   const info = useStore((s) => s.info);
   const reset = useStore((s) => s.reset);
   const stage = useStore((s) => s.stage);
+  const frames = useStore((s) => s.frames);
+  const [confirmBack, setConfirmBack] = useState(false);
+
+  const goHome = () => {
+    // 已抽的帧会留在首页「上次没做完」里，回首页不丢
+    if (frames.length > 0) setConfirmBack(true);
+    else reset();
+  };
 
   return (
     <header className="header">
@@ -25,19 +33,43 @@ function Header() {
       <div className="header-right">
         {info && <span className="file-chip" title={info.fileName}>{info.fileName}</span>}
         {!isStandalone() && (
-          <button className="btn ghost small" onClick={() => window.dispatchEvent(new Event('fk-install-show'))}>
+          <button className="btn ghost small hide-sm" onClick={() => window.dispatchEvent(new Event('fk-install-show'))}>
             安装到桌面
           </button>
         )}
-        <button className="btn ghost small" onClick={() => window.dispatchEvent(new Event('fk-help'))}>
+        <button className="btn ghost small hide-sm" onClick={() => window.dispatchEvent(new Event('fk-help'))}>
           快捷键 ?
         </button>
         {stage !== 'import' && (
-          <button className="btn ghost" onClick={reset}>
-            换一个视频
+          <button className="btn ghost" onClick={goHome} title="回到首页，换一个视频">
+            ← 换一个视频
           </button>
         )}
       </div>
+      {confirmBack && (
+        <div className="overlay" role="dialog" aria-label="回到首页确认">
+          <div className="overlay-card confirm-card">
+            <div className="overlay-label">回到首页，重新选一个视频？</div>
+            <p className="confirm-text">
+              已经抽好的 {frames.length} 帧、勾选的素材和文字调整会离开当前页面，但会存成「上次没做完」，在首页点「接着做」就能找回来。
+            </p>
+            <div className="confirm-actions">
+              <button className="btn ghost" onClick={() => setConfirmBack(false)}>
+                继续编辑
+              </button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  setConfirmBack(false);
+                  reset();
+                }}
+              >
+                回到首页
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
