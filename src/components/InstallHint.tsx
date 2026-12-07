@@ -1,18 +1,10 @@
 import { useEffect, useState } from 'react';
+import { installHintSnoozed, isStandalone, snoozeInstallHint } from '../core/pwa';
 
 type BipEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
-
-function isStandalone() {
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
-const HIDE_KEY = 'fk-install-hide';
 
 /** 首次访问提示装到桌面；已装或用户点过「以后再说」就不再出现 */
 export default function InstallHint() {
@@ -21,7 +13,7 @@ export default function InstallHint() {
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
-    if (isStandalone() || localStorage.getItem(HIDE_KEY) === '1') return;
+    if (isStandalone() || installHintSnoozed()) return;
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
     const onBip = (e: Event) => {
       e.preventDefault();
@@ -29,10 +21,14 @@ export default function InstallHint() {
       setShow(true);
     };
     window.addEventListener('beforeinstallprompt', onBip);
+    // 顶栏「安装到桌面」随时可以再叫出来
+    const reopen = () => setShow(true);
+    window.addEventListener('fk-install-show', reopen);
     // 没有安装事件（iOS Safari、部分浏览器）时也给出手动步骤
     const timer = setTimeout(() => setShow(true), 900);
     return () => {
       window.removeEventListener('beforeinstallprompt', onBip);
+      window.removeEventListener('fk-install-show', reopen);
       clearTimeout(timer);
     };
   }, []);
@@ -70,7 +66,7 @@ export default function InstallHint() {
         <button
           className="btn ghost small"
           onClick={() => {
-            localStorage.setItem(HIDE_KEY, '1');
+            snoozeInstallHint();
             setShow(false);
           }}
         >

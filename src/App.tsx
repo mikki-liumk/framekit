@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from './store';
+import { isStandalone } from './core/pwa';
 import ImportView from './components/ImportView';
 import SettingsView from './components/SettingsView';
 import Workbench from './components/Workbench';
@@ -23,6 +24,11 @@ function Header() {
       </div>
       <div className="header-right">
         {info && <span className="file-chip" title={info.fileName}>{info.fileName}</span>}
+        {!isStandalone() && (
+          <button className="btn ghost small" onClick={() => window.dispatchEvent(new Event('fk-install-show'))}>
+            安装到桌面
+          </button>
+        )}
         <button className="btn ghost small" onClick={() => window.dispatchEvent(new Event('fk-help'))}>
           快捷键 ?
         </button>
