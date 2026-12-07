@@ -142,3 +142,11 @@ export interface ExportOptions {
   /** 图上文字 */
   text: TextSpec;
 }
+
+/** 单帧加工覆盖：只记录和全局不同的部分，批量加工时作为「单帧例外」保留 */
+export interface FrameLook {
+  style?: Style;
+  styleStrength?: number;
+  cutout?: boolean;
+  outline?: number;
+}

@@ -8,7 +8,7 @@ import { buildPackage, type CopyInfo, type ExportResult } from './core/export';
 const markStale = (r: ExportResult | null): ExportResult | null => (r ? { ...r, stale: true } : null);
 import { PROFILES } from './core/platforms';
 import { clearSession, loadSession, saveSession, type Session } from './core/session';
-import type { Adjust, Crop, ExtractOptions, ExportOptions, Frame, Strategy, VideoInfo } from './core/types';
+import type { Adjust, Crop, ExtractOptions, ExportOptions, Frame, FrameLook, Strategy, VideoInfo } from './core/types';
 
 let videoEl: HTMLVideoElement | null = null;
 let sourceFile: Blob | null = null;
@@ -29,6 +29,18 @@ function applyManual(frames: Frame[], manual: Record<number, boolean>): Frame[] 
 }
 
 export type Filter = 'all' | 'pick' | 'unselected' | 'kept';
+
+/** 只留下和全局设置不同的字段，单帧例外才会显式存在 */
+function compactLook(g: Omit<ExportOptions, 'platform'>, look: FrameLook): FrameLook | null {
+  const out: FrameLook = {};
+  if (look.style !== undefined && look.style !== g.style) out.style = look.style;
+  if (look.styleStrength !== undefined && look.styleStrength !== g.styleStrength) {
+    out.styleStrength = look.styleStrength;
+  }
+  if (look.cutout !== undefined && look.cutout !== g.cutout) out.cutout = look.cutout;
+  if (look.outline !== undefined && look.outline !== g.outline) out.outline = look.outline;
+  return Object.keys(out).length ? out : null;
+}
 
 interface State {
   stage: 'import' | 'settings' | 'work';
@@ -54,6 +66,8 @@ interface State {
   adjust: Record<number, Adjust>;
   /** 单帧文字覆盖：没填就沿用全局文字 */
   texts: Record<number, string>;
+  /** 单帧画风/抠图/描边例外：没写的字段沿用全局设置 */
+  looks: Record<number, FrameLook>;
 
   exportOptions: Omit<ExportOptions, 'platform'>;
   copy: CopyInfo;
@@ -81,6 +95,9 @@ interface State {
   setCrop: (id: number, crop: Crop | null) => void;
   setAdjust: (id: number, adj: Adjust | null) => void;
   setFrameText: (id: number, text: string) => void;
+  setFrameLook: (id: number, patch: FrameLook) => void;
+  applyLookToFrames: (ids: number[], look: FrameLook, overwrite: boolean) => number;
+  clearFrameLooks: (ids: number[]) => void;
   patchCopy: (p: Partial<CopyInfo>) => void;
   fillCopy: () => void;
   runExport: () => Promise<void>;
@@ -174,6 +191,7 @@ export const useStore = create<State>((set, get) => ({
   crops: {},
   adjust: {},
   texts: {},
+  looks: {},
 
   exportOptions: { ...DEFAULT_EXPORT_OPTIONS },
   copy: { title: '', intro: '', copyright: '', meanings: [] },
@@ -225,6 +243,7 @@ export const useStore = create<State>((set, get) => ({
       crops: {},
       adjust: {},
       texts: {},
+      looks: {},
       activeId: null,
       copy: { title: '', intro: '', copyright: '', meanings: [] },
     });
@@ -257,6 +276,7 @@ export const useStore = create<State>((set, get) => ({
         crops: saved.crops,
         adjust: saved.adjust ?? {},
         texts: saved.texts ?? {},
+        looks: saved.looks ?? {},
         copy: saved.copy,
         exportOptions: {
           ...DEFAULT_EXPORT_OPTIONS,
@@ -423,6 +443,44 @@ export const useStore = create<State>((set, get) => ({
     set({ texts: next, result: markStale(get().result) });
   },
 
+  setFrameLook: (id, patch) => {
+    const next = { ...get().looks };
+    const look = compactLook(get().exportOptions, { ...(next[id] ?? {}), ...patch });
+    if (look) next[id] = look;
+    else delete next[id];
+    set({ looks: next, result: markStale(get().result) });
+  },
+
+  applyLookToFrames: (ids, look, overwrite) => {
+    const g = get().exportOptions;
+    const base = compactLook(g, look) ?? {};
+    const next = { ...get().looks };
+    let n = 0;
+    for (const id of ids) {
+      if (!overwrite && next[id]) continue;
+      // 覆盖时以这次套用的设置为准；保留例外时才在原有例外上补字段
+      // 例外里只保留和全局不同的字段，避免全局以后再改时被旧值卡住
+      const merged = compactLook(g, overwrite ? base : { ...next[id], ...base });
+      if (merged) next[id] = merged;
+      else delete next[id];
+      n++;
+    }
+    set({ looks: next, result: markStale(get().result) });
+    return n;
+  },
+
+  clearFrameLooks: (ids) => {
+    const next = { ...get().looks };
+    let touched = false;
+    for (const id of ids) {
+      if (next[id]) {
+        delete next[id];
+        touched = true;
+      }
+    }
+    if (touched) set({ looks: next, result: markStale(get().result) });
+  },
+
   setAdjust: (id, adj) => {
     const next = { ...get().adjust };
     if (adj) next[id] = adj;
@@ -469,6 +527,7 @@ export const useStore = create<State>((set, get) => ({
         () => signal.aborted,
         get().adjust,
         get().texts,
+        get().looks,
       );
       if (signal.aborted) {
         set({ exporting: false, progress: null });
@@ -515,6 +574,7 @@ useStore.subscribe((state) => {
       crops: s.crops,
       adjust: s.adjust,
       texts: s.texts,
+      looks: s.looks,
       copy: s.copy,
       exportOptions: s.exportOptions,
       target: s.target,

@@ -55,6 +55,7 @@ export default function PreviewWall({ onClose, onExport }: Props) {
   const crops = useStore((s) => s.crops);
   const adjust = useStore((s) => s.adjust);
   const texts = useStore((s) => s.texts);
+  const looks = useStore((s) => s.looks);
   const copy = useStore((s) => s.copy);
 
   const [tab, setTab] = useState<Tab>('wall');
@@ -100,10 +101,11 @@ export default function PreviewWall({ onClose, onExport }: Props) {
         bannerFrameId: opts.bannerFrameId,
         text: opts.text,
         texts,
+        looks,
         crops,
         adjust,
       }),
-    [selected, platform, opts, texts, crops, adjust],
+    [selected, platform, opts, texts, looks, crops, adjust],
   );
 
   useEffect(() => {
@@ -152,6 +154,7 @@ export default function PreviewWall({ onClose, onExport }: Props) {
         setProgress({ ...p, etaSec });
       },
       () => cancelled || run !== runId.current,
+      s.looks,
     )
       .then((r) => {
         if (run !== runId.current) return;

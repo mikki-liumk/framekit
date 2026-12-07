@@ -14,7 +14,7 @@ import {
 import { renderGif } from './gif';
 import { ensureTextFont } from './text';
 import type { AssetSpec, PlatformProfile } from './platforms';
-import type { Adjust, Crop, ExportOptions, Frame } from './types';
+import type { Adjust, Crop, ExportOptions, Frame, FrameLook } from './types';
 
 export interface CopyInfo {
   title: string;
@@ -208,6 +208,7 @@ export async function buildPackage(
   isCancelled?: () => boolean,
   adjust: Record<number, Adjust> = {},
   texts: Record<number, string> = {},
+  looks: Record<number, FrameLook> = {},
 ): Promise<ExportResult> {
   const selected = frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time);
   if (selected.length === 0) throw new Error('还没有选中任何帧');
@@ -228,12 +229,12 @@ export async function buildPackage(
   // 风格推理失败时整包不中断：回退原图并记一条提示，后续帧不再重试
   const styleWarnings = new Set<string>();
   let styleBroken = false;
-  async function safeStyle(c: HTMLCanvasElement, key: string) {
+  async function safeStyle(c: HTMLCanvasElement, key: string, o: ExportOptions = opts) {
     const cached = readStyleCache(key);
     if (cached) return cached;
     if (styleBroken) return c;
     try {
-      const out = await styleImage(c, opts.style, opts.styleStrength);
+      const out = await styleImage(c, o.style, o.styleStrength);
       writeStyleCache(key, out);
       return out;
     } catch (e) {
@@ -260,6 +261,9 @@ export async function buildPackage(
     if (isCancelled?.()) throw new Error('已取消导出');
     const frame = selected[i];
     const index = pad(i + 1);
+    // 单帧可以单独设画风/抠图/描边，批量加工时作为例外保留
+    const look = looks[frame.id];
+    const o: ExportOptions = look ? { ...opts, ...look } : opts;
     onProgress({ done, total, label: `渲染表情 ${index} / ${selected.length}` });
 
     await seekTo(video, frame.time);
@@ -277,12 +281,12 @@ export async function buildPackage(
           let c = squareFromCrop(
             crops[frame.id],
             size,
-            opts.cutout,
+            o.cutout,
             Math.max(size * 2, 240),
             getAdjust(frame.id),
           );
-          c = await safeStyle(c, styleKey(video, t, opts, crops[frame.id], getAdjust(frame.id), c.width));
-          if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
+          c = await safeStyle(c, styleKey(video, t, o, crops[frame.id], getAdjust(frame.id), c.width), o);
+          if (o.outline > 0) c = addOutline(c, o.outline, '#ffffff');
           if (opts.text.enabled) c = addText(c, opts.text, texts[frame.id]);
           return c;
         },
@@ -300,18 +304,19 @@ export async function buildPackage(
         kind: 'sticker',
       });
     } else {
-      let canvas = squareFromCrop(crops[frame.id], renderSize, opts.cutout, workSize, getAdjust(frame.id));
+      let canvas = squareFromCrop(crops[frame.id], renderSize, o.cutout, workSize, getAdjust(frame.id));
       canvas = await safeStyle(
         canvas,
-        styleKey(video, frame.time, opts, crops[frame.id], getAdjust(frame.id), canvas.width),
+        styleKey(video, frame.time, o, crops[frame.id], getAdjust(frame.id), canvas.width),
+        o,
       );
       // 描边在最终尺寸上做，避免在大画布上做形态学膨胀导致卡顿
-      if (opts.outline > 0) canvas = addOutline(canvas, opts.outline, '#ffffff');
+      if (o.outline > 0) canvas = addOutline(canvas, o.outline, '#ffffff');
       // 文字最后画，保证清晰、不被风格处理糊掉
       if (opts.text.enabled) canvas = addText(canvas, opts.text, texts[frame.id]);
       blob = await canvasToBlob(canvas, 'image/png');
       const issues = checkFile(blob, renderSize, renderSize, stickerSpec);
-      if (opts.cutout && lastCutoutRemoved > 0.7) {
+      if (o.cutout && lastCutoutRemoved > 0.7) {
         issues.push('抠图去掉了大半画面，可能误伤主体，建议关掉抠图或手动取景');
       }
       files.push({

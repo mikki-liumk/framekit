@@ -1,4 +1,4 @@
-import type { Adjust, Crop, ExportOptions, Frame, VideoInfo } from './types';
+import type { Adjust, Crop, ExportOptions, Frame, FrameLook, VideoInfo } from './types';
 
 /** 存到 IndexedDB 的工作现场：刷新或关掉浏览器后还能接着做 */
 export interface Session {
@@ -13,6 +13,7 @@ export interface Session {
   crops: Record<number, Crop>;
   adjust?: Record<number, Adjust>;
   texts?: Record<number, string>;
+  looks?: Record<number, FrameLook>;
   copy: { title: string; intro: string; copyright: string; meanings: string[] };
   exportOptions: Omit<ExportOptions, 'platform'>;
   target: number;

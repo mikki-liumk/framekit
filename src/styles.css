@@ -2325,3 +2325,62 @@ select:focus {
   background: rgba(226, 87, 76, 0.18);
   color: #ff8b80;
 }
+
+/* ---------- 批量加工 / 单帧例外 ---------- */
+.look-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2, rgba(255, 255, 255, 0.03));
+}
+.look-bar.on {
+  border-color: var(--accent, #6cf);
+  box-shadow: inset 3px 0 0 var(--accent, #6cf);
+}
+.look-bar .switch {
+  margin: 0;
+}
+.tag.single {
+  border: 0;
+  cursor: pointer;
+  background: #6b4bff;
+  color: #fff;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.tag.single:hover {
+  background: #8168ff;
+}
+.batch-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.batch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.batch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.batch-actions .btn {
+  text-align: left;
+  justify-content: flex-start;
+}
+.batch-box p {
+  margin: 8px 0 0;
+}

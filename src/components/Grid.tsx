@@ -8,12 +8,15 @@ function fmt(sec: number) {
   return `${m}:${s}`;
 }
 
-const Card = memo(function Card({ frame, active, onSelect, onActive, onExclude }: {
+const Card = memo(function Card({ frame, active, single, onSelect, onActive, onExclude, onClearLook }: {
   frame: Frame;
   active: boolean;
+  /** 这张单独调过画风或文字 */
+  single: boolean;
   onSelect: (id: number) => void;
   onActive: (id: number) => void;
   onExclude: (id: number) => void;
+  onClearLook: (id: number) => void;
 }) {
   return (
     <div
@@ -28,6 +31,18 @@ const Card = memo(function Card({ frame, active, onSelect, onActive, onExclude }
       <div className="card-top">
         <span className="score">{frame.score}</span>
         {frame.tier === 'pick' && <span className="tag">推荐</span>}
+        {single && (
+          <button
+            className="tag single"
+            title="这张有单独设置，点一下清除，回到全局"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearLook(frame.id);
+            }}
+          >
+            单帧
+          </button>
+        )}
       </div>
       <div className="card-bottom">
         <span className="tc">{fmt(frame.time)}</span>
@@ -76,6 +91,14 @@ export default function Grid() {
   const setActive = useStore((s) => s.setActive);
   const toggleSelect = useStore((s) => s.toggleSelect);
   const toggleExclude = useStore((s) => s.toggleExclude);
+  const looks = useStore((s) => s.looks);
+  const texts = useStore((s) => s.texts);
+  const clearFrameLooks = useStore((s) => s.clearFrameLooks);
+  const setFrameText = useStore((s) => s.setFrameText);
+  const clearLook = (id: number) => {
+    clearFrameLooks([id]);
+    setFrameText(id, '');
+  };
 
   const list = useMemo(() => {
     let out = frames;
@@ -118,9 +141,11 @@ export default function Grid() {
           key={f.id}
           frame={f}
           active={f.id === activeId}
+          single={Boolean(looks[f.id] || texts[f.id])}
           onSelect={toggleSelect}
           onActive={setActive}
           onExclude={toggleExclude}
+          onClearLook={clearLook}
         />
       ))}
       {list.length === 0 && <div className="empty">这个筛选下没有帧</div>}

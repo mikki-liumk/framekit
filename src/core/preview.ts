@@ -3,7 +3,7 @@ import { addOutline, addText, coverResize, makeBanner, styleImage } from './imag
 import { ensureTextFont } from './text';
 import { cropSquare, readStyleCache, styleKey, writeStyleCache } from './export';
 import { PROFILES } from './platforms';
-import type { Adjust, Crop, ExportOptions, Frame } from './types';
+import type { Adjust, Crop, ExportOptions, Frame, FrameLook } from './types';
 
 export interface PreviewProgress {
   done: number;
@@ -107,6 +107,7 @@ export async function renderPreviews(
   texts: Record<number, string>,
   onProgress: (p: PreviewProgress) => void,
   isCancelled?: () => boolean,
+  looks: Record<number, FrameLook> = {},
 ): Promise<PreviewResult> {
   const selected = frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time);
   if (selected.length === 0) throw new Error('还没有选中任何帧');
@@ -132,18 +133,20 @@ export async function renderPreviews(
     onProgress({ done, total, label: `渲染预览 ${i + 1} / ${selected.length}` });
     const crop = crops[frame.id];
     const adj = adjust[frame.id];
-    const baseKey = `${styleKey(video, frame.time, opts, crop, adj, size)}|o${opts.outline}`;
+    // 单帧可以单独设画风/抠图/描边，和导出保持同一套合并逻辑
+    const o: ExportOptions = looks[frame.id] ? { ...opts, ...looks[frame.id] } : opts;
+    const baseKey = `${styleKey(video, frame.time, o, crop, adj, size)}|o${o.outline}`;
     let base = readBase(baseKey);
     if (!base) {
       await seekTo(video, frame.time);
-      let c = cropSquare(video, crop, size, opts.cutout, work, adj).canvas;
+      let c = cropSquare(video, crop, size, o.cutout, work, adj).canvas;
       if (!styleBroken) {
         const before = warnings.size;
-        const styled = await styledWithCache(video, frame.time, opts, crop, adj, c, warn);
+        const styled = await styledWithCache(video, frame.time, o, crop, adj, c, warn);
         if (warnings.size > before) styleBroken = true;
         c = styled;
       }
-      if (opts.outline > 0) c = addOutline(c, opts.outline, '#ffffff');
+      if (o.outline > 0) c = addOutline(c, o.outline, '#ffffff');
       writeBase(baseKey, c);
       base = c;
     }

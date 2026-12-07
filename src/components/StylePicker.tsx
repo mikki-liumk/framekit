@@ -24,13 +24,23 @@ const STYLES: StyleDef[] = [
 ];
 
 /** 风格缩略图 + AI 风格现场预览 */
-export default function StylePicker() {
+export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }) {
   const frames = useStore((s) => s.frames);
   const activeId = useStore((s) => s.activeId);
-  const style = useStore((s) => s.exportOptions.style);
-  const strength = useStore((s) => s.exportOptions.styleStrength);
+  const globalStyle = useStore((s) => s.exportOptions.style);
+  const globalStrength = useStore((s) => s.exportOptions.styleStrength);
+  const look = useStore((s) => (s.activeId != null ? s.looks[s.activeId] : undefined));
   const patchExport = useStore((s) => s.patchExport);
+  const setFrameLook = useStore((s) => s.setFrameLook);
   const adjusts = useStore((s) => s.adjust);
+  // 「仅此帧」打开时，选风格只写进当前帧的例外
+  const single = onlyThis && activeId != null;
+  const style = single ? look?.style ?? globalStyle : globalStyle;
+  const strength = single ? look?.styleStrength ?? globalStrength : globalStrength;
+  const setStyle = (patch: { style?: Style; styleStrength?: number }) => {
+    if (single) setFrameLook(activeId, patch);
+    else patchExport(patch);
+  };
 
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -118,7 +128,7 @@ export default function StylePicker() {
             <button
               key={s.id}
               className={`style-tile ${style === s.id ? 'on' : ''}`}
-              onClick={() => patchExport({ style: s.id })}
+              onClick={() => setStyle({ style: s.id })}
               title={s.note}
             >
               {thumb ? <img src={thumb} alt="" /> : <span className="style-ph" />}
@@ -157,7 +167,7 @@ export default function StylePicker() {
             max={100}
             step={10}
             value={strength}
-            onChange={(e) => patchExport({ styleStrength: Number(e.target.value) })}
+            onChange={(e) => setStyle({ styleStrength: Number(e.target.value) })}
           />
           <b>{strength}</b>
         </label>
