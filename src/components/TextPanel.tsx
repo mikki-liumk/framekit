@@ -3,6 +3,7 @@ import { getVideo, useStore } from '../store';
 import { grabFrame, seekTo } from '../core/video';
 import { addText, applyAdjust } from '../core/image';
 import type { TextPos } from '../core/types';
+import { FONTS, TEXT_PRESETS, ensureTextFont } from '../core/text';
 
 const POSITIONS: { id: TextPos; label: string }[] = [
   { id: 'top-left', label: '左上' },
@@ -15,6 +16,21 @@ const POSITIONS: { id: TextPos; label: string }[] = [
   { id: 'bottom', label: '下' },
   { id: 'bottom-right', label: '右下' },
 ];
+
+/** 颜色选择器只认 #rrggbb，胶囊底色带透明度，取个近似值即可 */
+function toHex(color: string): string {
+  if (color.startsWith('#')) return color.slice(0, 7);
+  const m = color.match(/rgba?\(([^)]+)\)/);
+  if (!m) return '#000000';
+  const [r, g, b] = m[1].split(',').map((v) => Number(v.trim()));
+  const h = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
@@ -55,6 +71,7 @@ export default function TextPanel() {
           ctx.clearRect(0, 0, c.width, c.height);
           return;
         }
+        await ensureTextFont(text.font);
         await seekTo(v, frame.time);
         if (cancelled) return;
         const base = applyAdjust(grabFrame(v, 240, 240), adj);
@@ -67,7 +84,24 @@ export default function TextPanel() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [frame?.id, text.content, text.size, text.color, text.stroke, text.strokeColor, text.position, previewText, adj.brightness, adj.contrast, adj.flip]);
+  }, [
+    frame?.id,
+    text.content,
+    text.size,
+    text.color,
+    text.stroke,
+    text.strokeColor,
+    text.position,
+    text.font,
+    text.bg,
+    text.bgColor,
+    text.shadow,
+    text.wobble,
+    previewText,
+    adj.brightness,
+    adj.contrast,
+    adj.flip,
+  ]);
 
   const set = (p: Partial<typeof text>) => patchExport({ text: { ...text, ...p } });
 
@@ -82,6 +116,17 @@ export default function TextPanel() {
       </div>
       {text.enabled ? (
         <>
+          <div className="preset-row">
+            {TEXT_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                className={`preset-chip ${text.preset === p.id ? 'on' : ''}`}
+                onClick={() => patchExport({ text: { ...text, ...p.patch, preset: p.id } })}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
           <div className="text-preview-row">
             <canvas ref={canvasRef} width={240} height={240} className="text-preview" />
             <div className="text-preview-side">
@@ -105,6 +150,22 @@ export default function TextPanel() {
             </div>
           </div>
 
+          <div className="text-font-row">
+            <label className="field compact grow">
+              <span>字体</span>
+              <select value={text.font} onChange={(e) => set({ font: e.target.value as typeof text.font })}>
+                {FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="switch inline" title="每个字轻微歪斜，像手写">
+              <input type="checkbox" checked={text.wobble} onChange={(e) => set({ wobble: e.target.checked })} />
+              <span>手写感</span>
+            </label>
+          </div>
           <label className="field compact">
             <span>字号</span>
             <input
@@ -128,6 +189,37 @@ export default function TextPanel() {
               onChange={(e) => set({ stroke: Number(e.target.value) })}
             />
             <b>{text.stroke}px</b>
+          </label>
+
+          <div className="text-font-row">
+            <label className="field compact grow">
+              <span>背景</span>
+              <select value={text.bg} onChange={(e) => set({ bg: e.target.value as typeof text.bg })}>
+                <option value="none">无</option>
+                <option value="capsule">黑底胶囊</option>
+                <option value="marker">荧光笔</option>
+              </select>
+            </label>
+            <label className="color-field" title="背景颜色">
+              <input
+                type="color"
+                value={toHex(text.bgColor)}
+                onChange={(e) => set({ bgColor: text.bg === 'none' ? e.target.value : hexToRgba(e.target.value, text.bg === 'marker' ? 0.85 : 0.72) })}
+              />
+              <span>底色</span>
+            </label>
+          </div>
+          <label className="field compact">
+            <span>投影</span>
+            <input
+              type="range"
+              min={0}
+              max={12}
+              step={1}
+              value={text.shadow}
+              onChange={(e) => set({ shadow: Number(e.target.value) })}
+            />
+            <b>{text.shadow}</b>
           </label>
 
           <div className="pos-grid" role="group" aria-label="文字位置">

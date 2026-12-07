@@ -1,4 +1,5 @@
 import type { Adjust, TextSpec } from './types';
+import { fontById } from './text';
 import { applyAiStyle, isAiStyle, type AiStyle } from './ai';
 
 export type Style =
@@ -657,11 +658,21 @@ export async function styleImage(
 }
 
 
-const TEXT_FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+/** 圆角矩形：不依赖 ctx.roundRect，兼容老浏览器 */
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
 
 /**
  * 在图上写字：位置按九宫格，字号与描边按 240 宽的设计值等比缩放，
- * 超宽时自动缩字号，保证不会顶出画面。
+ * 超宽时自动缩字号；支持字体、背景（胶囊/荧光笔）、投影和手写感。
  */
 export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: string): HTMLCanvasElement {
   const content = (override ?? spec.content).trim();
@@ -671,46 +682,100 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
   out.height = src.height;
   const ctx = out.getContext('2d')!;
   ctx.drawImage(src, 0, 0);
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   const scale = out.width / 240;
+  const font = fontById(spec.font);
   const lines = content.split('\n').slice(0, 3);
-  let size = Math.max(8, spec.size * scale);
   const maxWidth = out.width * 0.9;
-  ctx.font = `700 ${size}px ${TEXT_FONT}`;
+  let size = Math.max(8, spec.size * scale);
+  const setFont = (px: number) => {
+    ctx.font = `${font.weight} ${px}px ${font.stack}`;
+  };
+  setFont(size);
   let widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
   if (widest > maxWidth) {
     size = Math.max(8, (size * maxWidth) / widest);
-    ctx.font = `700 ${size}px ${TEXT_FONT}`;
+    setFont(size);
     widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
   }
 
   const lineH = size * 1.22;
   const blockH = lineH * lines.length;
+  const padX = spec.bg === 'capsule' ? size * 0.55 : spec.bg === 'marker' ? size * 0.3 : 0;
+  const padY = spec.bg === 'capsule' ? size * 0.4 : spec.bg === 'marker' ? size * 0.18 : 0;
+  const boxW = widest + padX * 2;
+  const boxH = blockH + padY * 2;
+
   const margin = Math.max(4, 10 * scale);
   const pos = spec.position;
   const align = pos.endsWith('left') ? 'left' : pos.endsWith('right') ? 'right' : 'center';
-  ctx.textAlign = align;
-  const x = align === 'left' ? margin : align === 'right' ? out.width - margin : out.width / 2;
+  const boxLeft = align === 'left' ? margin : align === 'right' ? out.width - margin - boxW : (out.width - boxW) / 2;
+  const boxTop = pos.startsWith('top')
+    ? margin
+    : pos.startsWith('bottom')
+      ? out.height - margin - boxH
+      : (out.height - boxH) / 2;
 
-  let cy: number;
-  if (pos.startsWith('top')) cy = margin + blockH / 2;
-  else if (pos.startsWith('bottom')) cy = out.height - margin - blockH / 2;
-  else cy = out.height / 2;
+  if (spec.bg !== 'none') {
+    ctx.save();
+    ctx.fillStyle = spec.bgColor;
+    const radius = spec.bg === 'capsule' ? boxH / 2 : Math.min(10 * scale, boxH / 3);
+    roundRectPath(ctx, boxLeft, boxTop, boxW, boxH, radius);
+    ctx.fill();
+    ctx.restore();
+  }
 
+  const textLeft = boxLeft + padX;
+  const textW = boxW - padX * 2;
   const strokeW = spec.stroke * scale;
   ctx.lineJoin = 'round';
   ctx.miterLimit = 2;
-  lines.forEach((line, i) => {
-    const y = cy - blockH / 2 + lineH * (i + 0.5);
-    if (strokeW > 0) {
-      ctx.strokeStyle = spec.strokeColor;
-      ctx.lineWidth = strokeW * 2;
-      ctx.strokeText(line, x, y);
+  if (spec.shadow > 0) {
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = spec.shadow * scale;
+    ctx.shadowOffsetY = spec.shadow * scale * 0.4;
+  }
+
+  /** 画一行：普通模式整行画，手写模式逐字轻微旋转、错位 */
+  const drawLine = (line: string, lineIndex: number) => {
+    const y = boxTop + padY + lineH * (lineIndex + 0.5);
+    const paint = (text: string, x: number, yy: number) => {
+      if (strokeW > 0) {
+        ctx.strokeStyle = spec.strokeColor;
+        ctx.lineWidth = strokeW * 2;
+        ctx.strokeText(text, x, yy);
+      }
+      ctx.fillStyle = spec.color;
+      ctx.fillText(text, x, yy);
+    };
+
+    if (!spec.wobble) {
+      ctx.textAlign = align;
+      const x = align === 'left' ? textLeft : align === 'right' ? textLeft + textW : textLeft + textW / 2;
+      paint(line, x, y);
+      return;
     }
-    ctx.fillStyle = spec.color;
-    ctx.fillText(line, x, y);
-  });
+
+    const chars = Array.from(line);
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const total = widths.reduce((a, b) => a + b, 0);
+    let cursor = align === 'left' ? textLeft : align === 'right' ? textLeft + textW - total : textLeft + textW / 2 - total / 2;
+    ctx.textAlign = 'center';
+    chars.forEach((ch, k) => {
+      const seed = ch.charCodeAt(0) + lineIndex * 31 + k * 17;
+      const angle = Math.sin(seed) * 0.07;
+      const dy = Math.sin(seed * 1.7) * size * 0.035;
+      const cx = cursor + widths[k] / 2;
+      ctx.save();
+      ctx.translate(cx, y + dy);
+      ctx.rotate(angle);
+      paint(ch, 0, 0);
+      ctx.restore();
+      cursor += widths[k];
+    });
+  };
+
+  lines.forEach((line, i) => drawLine(line, i));
   return out;
 }

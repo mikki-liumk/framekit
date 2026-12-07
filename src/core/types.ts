@@ -1,4 +1,5 @@
 import type { Style } from './image';
+import type { FontId, PresetId } from './text';
 export type Strategy = 'interval' | 'scene' | 'range' | 'dense';
 
 export type Tier = 'pick' | 'alt' | 'filtered';
@@ -78,6 +79,17 @@ export interface TextSpec {
   stroke: number;
   strokeColor: string;
   position: TextPos;
+  /** 文字样式预设 */
+  preset: PresetId;
+  /** 字体：黑体/圆体/宋体/楷体/手写 */
+  font: FontId;
+  /** 背景：无、黑底胶囊、荧光笔色块 */
+  bg: 'none' | 'capsule' | 'marker';
+  bgColor: string;
+  /** 投影模糊半径（240 宽下的像素），0 为不加 */
+  shadow: number;
+  /** 手写感：每个字轻微歪斜，像手写 */
+  wobble: boolean;
 }
 
 export type TextPos =

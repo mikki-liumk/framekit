@@ -105,6 +105,12 @@ const DEFAULT_EXPORT_OPTIONS: Omit<ExportOptions, 'platform'> = {
     stroke: 3,
     strokeColor: '#14120e',
     position: 'bottom',
+    preset: 'classic',
+    font: 'sans',
+    bg: 'none',
+    bgColor: 'rgba(18,16,12,0.72)',
+    shadow: 0,
+    wobble: false,
   },
 };
 

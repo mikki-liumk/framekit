@@ -12,6 +12,7 @@ import {
   makeBanner,
 } from './image';
 import { renderGif } from './gif';
+import { ensureTextFont } from './text';
 import type { AssetSpec, PlatformProfile } from './platforms';
 import type { Adjust, Crop, ExportOptions, Frame } from './types';
 
@@ -97,6 +98,8 @@ export async function buildPackage(
 ): Promise<ExportResult> {
   const selected = frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time);
   if (selected.length === 0) throw new Error('还没有选中任何帧');
+  // 画布不等 webfont，先把文字字体准备好
+  if (opts.text.enabled) await ensureTextFont(opts.text.font);
 
   const total = selected.length + 3 + (opts.exportOriginals ? selected.length : 0);
   let done = 0;

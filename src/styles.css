@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  src: url('/fonts/mashanzheng.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
   --bg: #100f0d;
   --panel: #171512;
@@ -1438,5 +1444,41 @@ select:focus {
   flex: 1;
   min-width: 0;
   padding: 4px 6px;
+  font-size: 12px;
+}
+
+/* 文字预设与字体 */
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preset-chip {
+  padding: 5px 10px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.preset-chip.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 163, 61, 0.12);
+}
+.text-font-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.field.compact.grow {
+  flex: 1;
+  min-width: 0;
+}
+.field.compact.grow select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
   font-size: 12px;
 }
