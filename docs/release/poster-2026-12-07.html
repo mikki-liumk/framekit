@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+    background: #fff;
+  }
+  .poster {
+    position: relative;
+    width: 540px;
+    padding: 28px 32px 20px;
+    overflow: hidden;
+    color: #46355c;
+    background:
+      radial-gradient(420px 320px at 0% 0%, #ffe0f0 0%, transparent 70%),
+      radial-gradient(460px 360px at 100% 6%, #e2e5ff 0%, transparent 70%),
+      radial-gradient(420px 340px at 60% 100%, #e2f8ff 0%, transparent 70%),
+      linear-gradient(165deg, #fdf4fb 0%, #f4effd 55%, #eef8ff 100%);
+  }
+  .blob { position: absolute; border-radius: 999px; background: #fff; opacity: .45; }
+  .b1 { width: 90px; height: 90px; top: -28px; right: 84px; }
+  .b2 { width: 26px; height: 26px; top: 150px; right: 22px; opacity: .6; }
+  .b3 { width: 14px; height: 14px; top: 96px; left: 120px; opacity: .7; }
+
+  .brand { display: flex; align-items: center; gap: 12px; position: relative; }
+  .brand img { width: 48px; height: 48px; border-radius: 13px; box-shadow: 0 10px 22px rgba(123, 97, 255, .22); }
+  .brand-name { font-size: 24px; font-weight: 800; letter-spacing: .02em; }
+  .brand-sub { font-size: 12px; color: #8d7ba3; margin-top: 3px; letter-spacing: .04em; }
+
+  h1 {
+    position: relative;
+    margin: 18px 0 0;
+    font-size: 34px;
+    line-height: 1.28;
+    font-weight: 800;
+    letter-spacing: .01em;
+  }
+  h1 em {
+    font-style: normal;
+    color: #7b61ff;
+    background: linear-gradient(180deg, transparent 62%, #e4dcff 62%);
+  }
+  .lead { position: relative; margin-top: 8px; font-size: 13px; color: #7a6890; line-height: 1.6; }
+
+  .shot {
+    position: relative;
+    margin: 16px 0 0;
+    padding: 6px;
+    background: #fff;
+    border-radius: 22px;
+    box-shadow: 0 24px 50px rgba(104, 78, 200, .22), 0 2px 0 #fff inset;
+    transform: rotate(-1.2deg);
+  }
+  .shot img { display: block; width: 88%; margin: 0 auto; border-radius: 15px; }
+
+  .chips { display: flex; gap: 8px; margin-top: 16px; position: relative; }
+  .chip {
+    flex: 1;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5b3fb8;
+    padding: 8px 0;
+    background: rgba(255, 255, 255, .78);
+    border: 1px solid #e6d9f7;
+    border-radius: 999px;
+  }
+
+  .foot {
+    position: relative;
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, .8);
+    border: 1px solid #e6d9f7;
+    border-radius: 20px;
+  }
+  .foot .qr { width: 66px; height: 66px; border-radius: 10px; background: #fff; padding: 4px; }
+  .foot .qr img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .url-label { font-size: 11px; color: #9a89b1; letter-spacing: .08em; }
+  .url { font-size: 14px; font-weight: 700; color: #46355c; margin-top: 4px; word-break: break-all; line-height: 1.4; }
+  .url-note { font-size: 11px; color: #8d7ba3; margin-top: 6px; }
+
+  .privacy {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 11px;
+    color: #9a89b1;
+    letter-spacing: .04em;
+  }
+</style>
+</head>
+<body>
+<div class="poster" id="poster">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+
+  <div class="brand">
+    <img src="file:///home/ubuntu/framekit/public/icons/logo.svg" alt="">
+    <div>
+      <div class="brand-name">抽个表情</div>
+      <div class="brand-sub">视频转表情包 · 全程不出本机</div>
+    </div>
+  </div>
+
+  <h1>视频抽一抽，<br><em>表情包</em>就有了。</h1>
+  <p class="lead">自动推荐好画面，挑完加字、套模板，一键导出微信 / 抖音素材包。</p>
+
+  <div class="shot">
+    <img src="file:///home/ubuntu/framekit/docs/style-mockups/candy-work.png" alt="">
+  </div>
+
+  <div class="chips">
+    <span class="chip">本地处理</span>
+    <span class="chip">智能推荐</span>
+    <span class="chip">一键导出</span>
+  </div>
+
+  <div class="foot">
+    <div class="qr"><img src="file:///tmp/mock/qr.png" alt=""></div>
+    <div>
+      <div class="url-label">扫码打开 · 手机也能用</div>
+      <div class="url">framekit-hva9bheq.manus.space</div>
+      <div class="url-note">电脑浏览器打开体验更好，装到桌面可离线使用</div>
+    </div>
+  </div>
+
+  <div class="privacy">视频只在你的浏览器里解码，不上传任何服务器</div>
+</div>
+</body>
+</html>
