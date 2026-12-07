@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { PROFILES } from '../core/platforms';
+import { checkConsistency } from '../core/consistency';
 import CropBox from './CropBox';
 import StylePicker from './StylePicker';
 import TextPanel from './TextPanel';
@@ -41,6 +42,7 @@ export default function Inspector() {
   const opts = useStore((s) => s.exportOptions);
   const patchExport = useStore((s) => s.patchExport);
   const copy = useStore((s) => s.copy);
+  const texts = useStore((s) => s.texts);
   const patchCopy = useStore((s) => s.patchCopy);
   const fillCopy = useStore((s) => s.fillCopy);
   const runExport = useStore((s) => s.runExport);
@@ -54,6 +56,10 @@ export default function Inspector() {
   );
   const profile = PROFILES[platform];
   const bad = result ? result.files.filter((f) => !f.ok) : [];
+  const risk = useMemo(
+    () => checkConsistency(frames, { ...opts, platform }, texts, copy, platform),
+    [frames, opts, texts, copy, platform],
+  );
 
   const zipUrl = useMemo(() => (result ? URL.createObjectURL(result.zip) : null), [result]);
   useEffect(() => () => {
@@ -262,6 +268,7 @@ export default function Inspector() {
         onClick={() => setPreviewOpen(true)}
       >
         先看整套效果 · 表情墙 / 聊天模拟
+        {selected.length > 0 && <span className={`entry-risk ${risk.level}`}>重复风险 {risk.label}</span>}
       </button>
 
       <button className="btn primary wide" disabled={exporting || selected.length === 0} onClick={() => void runExport()}>

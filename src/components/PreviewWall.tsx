@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getVideo, useStore } from '../store';
 import { previewSize, renderPreviews, type AssetPreview, type PreviewProgress, type StickerPreview } from '../core/preview';
+import { checkConsistency } from '../core/consistency';
 import { PROFILES } from '../core/platforms';
 import type { Style } from '../core/image';
 
@@ -29,7 +30,7 @@ const fmt = (sec: number) => {
   return `${m}:${String(s).padStart(2, '0')}`;
 };
 
-type Tab = 'wall' | 'chat' | 'assets';
+type Tab = 'wall' | 'chat' | 'assets' | 'risk';
 
 interface Props {
   onClose: () => void;
@@ -66,6 +67,7 @@ export default function PreviewWall({ onClose, onExport }: Props) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<(PreviewProgress & { etaSec?: number }) | null>(null);
   const [error, setError] = useState('');
+  const [highlight, setHighlight] = useState<number[]>([]);
   const runId = useRef(0);
   const startedAt = useRef(0);
 
@@ -75,6 +77,11 @@ export default function PreviewWall({ onClose, onExport }: Props) {
   );
   const profile = PROFILES[platform];
   const size = previewSize({ ...opts, platform });
+  // 一致性只看帧与文案，纯计算，不触发渲染
+  const report = useMemo(
+    () => checkConsistency(frames, { ...opts, platform }, texts, copy, platform),
+    [frames, opts, texts, copy, platform],
+  );
 
   // 任何影响成片的设置变了都重画；只改文字时命中底图缓存，速度很快
   const signature = useMemo(
@@ -169,6 +176,13 @@ export default function PreviewWall({ onClose, onExport }: Props) {
 
   const meanings = copy.meanings;
   const pct = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+  const focusFrames = (ids: number[]) => {
+    setHighlight(ids);
+    setTab('wall');
+    window.setTimeout(() => {
+      document.getElementById(`pv-cell-${ids[0]}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 60);
+  };
   const stickerCss = bigSticker ? 180 : 120;
 
   return createPortal(
@@ -190,6 +204,10 @@ export default function PreviewWall({ onClose, onExport }: Props) {
             </button>
             <button className={tab === 'assets' ? 'on' : ''} onClick={() => setTab('assets')}>
               封面与横幅
+            </button>
+            <button className={tab === 'risk' ? 'on' : ''} onClick={() => setTab('risk')}>
+              一致性
+              <i className={`pv-dot ${report.level}`} aria-label={report.label} />
             </button>
           </div>
           <button className="btn ghost small" onClick={onClose}>
@@ -239,7 +257,11 @@ export default function PreviewWall({ onClose, onExport }: Props) {
               ) : (
                 <div className="pv-wall" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                   {stickers.map((s, i) => (
-                    <div className="pv-cell" key={s.id}>
+                    <div
+                      className={`pv-cell ${highlight.includes(i + 1) ? 'hl' : ''}`}
+                      key={s.id}
+                      id={`pv-cell-${i + 1}`}
+                    >
                       <div className="checker pv-thumb">
                         <img src={s.url} alt={`第 ${i + 1} 张`} />
                         <span className="pv-index">{pad(i + 1)}</span>
@@ -369,6 +391,96 @@ export default function PreviewWall({ onClose, onExport }: Props) {
                   <p className="muted small">当前平台不需要横幅（抖音只有主图与封面）。</p>
                 )}
               </section>
+            </div>
+          )}
+          {tab === 'risk' && (
+            <div className="pv-risk">
+              <section className={`pv-score-card ${report.level}`}>
+                <div
+                  className="pv-score"
+                  style={{ background: `conic-gradient(var(--risk-color) ${report.score * 3.6}deg, rgba(255,255,255,0.08) 0)` }}
+                >
+                  <div className="pv-score-inner">
+                    <b>{report.score}</b>
+                    <span>/100</span>
+                  </div>
+                </div>
+                <div className="pv-score-text">
+                  <h3>
+                    {report.label}
+                    <span className="muted small">重复度 {report.score} 分，越高越容易被判重复</span>
+                  </h3>
+                  <p>{report.summary}</p>
+                  <ul className="pv-stats">
+                    <li>
+                      <b>{report.stats.count}</b>张
+                    </li>
+                    <li>
+                      <b>{report.stats.nearDup}</b>组接近
+                    </li>
+                    <li>
+                      <b>{Math.round(report.stats.textCoverage * 100)}%</b>有文字
+                    </li>
+                    <li>
+                      <b>{report.stats.uniqueTexts}</b>种文案
+                    </li>
+                    <li>
+                      <b>
+                        {report.stats.meaningsFilled}/{report.stats.count}
+                      </b>
+                      含义词
+                    </li>
+                  </ul>
+                </div>
+              </section>
+
+              {report.issues.length === 0 ? (
+                <p className="pv-ok">没有发现明显的重复或合规问题，可以放心导出。</p>
+              ) : (
+                <ul className="pv-issues">
+                  {report.issues.map((it) => (
+                    <li key={it.title} className={`risk-${it.risk}`}>
+                      <span className="pv-risk-chip">{it.risk === 'high' ? '高风险' : it.risk === 'mid' ? '中风险' : '提示'}</span>
+                      <div>
+                        <b>{it.title}</b>
+                        <p>{it.detail}</p>
+                      </div>
+                      {it.frames && it.frames.length > 0 && (
+                        <button className="link" onClick={() => focusFrames(it.frames!)}>
+                          在墙上查看
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {report.pairs.length > 0 && (
+                <section className="pv-pairs">
+                  <h4>画面最接近的组合</h4>
+                  <ul>
+                    {report.pairs.slice(0, 8).map((p) => (
+                      <li key={`${p.a}-${p.b}`}>
+                        <button className="link" onClick={() => focusFrames([p.a, p.b])}>
+                          #{pad(p.a)} ↔ #{pad(p.b)}
+                        </button>
+                        <span>
+                          {fmt(p.aTime)} / {fmt(p.bTime)}
+                        </span>
+                        <em className={p.distance <= 2 ? 'bad' : ''}>
+                          距离 {p.distance}
+                          {p.textDiff ? ' · 文案不同' : ''}
+                        </em>
+                      </li>
+                    ))}
+                  </ul>
+                  {report.pairs.length > 8 && <p className="muted small">只列出最接近的 8 组。</p>}
+                </section>
+              )}
+
+              <p className="muted small">
+                重复度按 64 位 dHash 距离计算：≤2 视为几乎相同，&lt;8 视为构图接近。平台审核规则会调整，最终以审核结果为准。
+              </p>
             </div>
           )}
         </div>
