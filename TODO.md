@@ -369,3 +369,8 @@
 - GIF 预览底部注明「只显示首帧，导出时才是逐帧动画」。
 - 已选胶片条可收起/展开（记忆到 localStorage），手机上少挡一格网格。
 - 截图：`docs/route-a-result.png`、`docs/template-preview.png`、`docs/shortcuts.png`。
+
+## 第十八轮补充（安装提示可召回）
+- 反馈：「提示可以安装，点完以后再说就没了」。改为「以后再说」只静默 7 天（localStorage `fk-install-hide-until` 存到期时间戳，见 src/core/pwa.ts），到期或刷新后自动再出现。
+- 顶栏在非独立窗口下常驻「安装到桌面」按钮，随时可召回提示（派发 `fk-install-show` 事件）。
+- 实测（dev 3000）：点「以后再说」后提示消失，`fk-install-hide-until=1797251438870`（7 天后）；点顶栏按钮提示重新弹出；离线提示、胶片条收起、投稿清单、GIF 说明均正常，零报错。提交 be477de，未发布。
