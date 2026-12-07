@@ -2689,41 +2689,7 @@ select:focus {
   }
 }
 
-/* ---------- 安装引导 / 更新提示 / 投稿清单 ---------- */
-.install-hint {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 12px;
-  background: var(--accent-dim);
-}
-
-.install-icon {
-  flex: none;
-  display: flex;
-}
-
-.install-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.install-text b {
-  color: var(--text);
-  font-size: 13px;
-}
-
-.install-actions {
-  flex: none;
-  display: flex;
-  gap: 6px;
-}
+/* ---------- 安装按钮 / 更新提示 / 投稿清单 ---------- */
 
 #fk-update {
   position: fixed;
@@ -2790,15 +2756,6 @@ select:focus {
   padding-bottom: 6px;
 }
 
-@media (max-width: 960px) {
-  .install-hint {
-    flex-wrap: wrap;
-  }
-  .install-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
 
 /* ---------- 整套版式模板 ---------- */
 .tpl-bar {
@@ -2998,5 +2955,62 @@ select:focus {
   }
   .only-mobile {
     display: inline-flex;
+  }
+}
+
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 253, 254, 0.96);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: 0 16px 40px rgba(74, 59, 92, 0.18);
+  backdrop-filter: blur(10px);
+  animation: toast-in 0.2s ease;
+}
+
+.toast-x {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@media (max-width: 640px) {
+  .install-btn span {
+    display: none;
+  }
+  .install-btn {
+    padding: 7px 9px;
+  }
+  .toast {
+    bottom: 76px;
   }
 }

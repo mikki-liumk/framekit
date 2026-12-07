@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from './store';
-import { isStandalone } from './core/pwa';
+import { isInstalled, manualInstallTip, promptInstall } from './core/pwa';
 import ImportView from './components/ImportView';
 import SettingsView from './components/SettingsView';
 import Workbench from './components/Workbench';
@@ -11,6 +11,23 @@ function Header() {
   const stage = useStore((s) => s.stage);
   const frames = useStore((s) => s.frames);
   const [confirmBack, setConfirmBack] = useState(false);
+  const [, setTick] = useState(0);
+
+  // 装好后按钮自动消失
+  useEffect(() => {
+    const done = () => setTick((v) => v + 1);
+    window.addEventListener('fk-installed', done);
+    return () => window.removeEventListener('fk-installed', done);
+  }, []);
+
+  const install = async () => {
+    const r = await promptInstall();
+    if (r === 'manual') {
+      window.dispatchEvent(new CustomEvent('fk-toast', { detail: manualInstallTip() }));
+    } else if (r === 'accepted') {
+      window.dispatchEvent(new CustomEvent('fk-toast', { detail: '已开始安装，装好后从桌面图标打开就能用。' }));
+    }
+  };
 
   const goHome = () => {
     // 已抽的帧会留在首页「上次没做完」里，回首页不丢
@@ -29,9 +46,19 @@ function Header() {
       </div>
       <div className="header-right">
         {info && <span className="file-chip" title={info.fileName}>{info.fileName}</span>}
-        {!isStandalone() && (
-          <button className="btn ghost small hide-sm" onClick={() => window.dispatchEvent(new Event('fk-install-show'))}>
-            安装到桌面
+        {!isInstalled() && (
+          <button className="btn ghost small install-btn" onClick={() => void install()} title="安装到桌面">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <path
+                d="M8 2v7m0 0 3-3m-3 3L5 6M3 11v2h10v-2"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>安装</span>
           </button>
         )}
         <button className="btn ghost small hide-sm" onClick={() => window.dispatchEvent(new Event('fk-help'))}>
@@ -102,6 +129,34 @@ function ProgressOverlay() {
   );
 }
 
+function Toast() {
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onToast = (e: Event) => {
+      setMsg((e as CustomEvent<string>).detail);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setMsg(null), 6000);
+    };
+    window.addEventListener('fk-toast', onToast);
+    return () => {
+      window.removeEventListener('fk-toast', onToast);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  if (!msg) return null;
+  return (
+    <div className="toast" role="status">
+      <span>{msg}</span>
+      <button className="toast-x" aria-label="关闭" onClick={() => setMsg(null)}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
 function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ['← → / ↑ ↓', '在网格里移动选中帧'],
@@ -167,6 +222,7 @@ export default function App() {
     <div className="app">
       <Header />
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      <Toast />
       {error && (
         <div className="error-bar">
           <span>{error}</span>

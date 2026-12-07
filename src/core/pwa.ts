@@ -6,15 +6,48 @@ export function isStandalone(): boolean {
   );
 }
 
-export const INSTALL_HIDE_UNTIL = 'fk-install-hide-until';
-/** 「以后再说」只安静 7 天，之后再次提醒；永久关闭留给浏览器自己的设置 */
-export const INSTALL_SNOOZE_DAYS = 7;
+type BipEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+};
 
-export function installHintSnoozed(): boolean {
-  const until = Number(localStorage.getItem(INSTALL_HIDE_UNTIL) || 0);
-  return Date.now() < until;
+/** Chrome/Edge/安卓浏览器给的安装事件，点顶栏按钮时直接调起系统确认 */
+let bip: BipEvent | null = null;
+let installed = false;
+
+/** 在应用启动时调用一次，越早越好，避免漏掉 beforeinstallprompt */
+export function initInstallPrompt(): void {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    bip = e as BipEvent;
+  });
+  window.addEventListener('appinstalled', () => {
+    bip = null;
+    installed = true;
+    window.dispatchEvent(new Event('fk-installed'));
+  });
 }
 
-export function snoozeInstallHint(): void {
-  localStorage.setItem(INSTALL_HIDE_UNTIL, String(Date.now() + INSTALL_SNOOZE_DAYS * 86400000));
+export function isInstalled(): boolean {
+  return installed || isStandalone();
+}
+
+export function isIOS(): boolean {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+/** 有原生安装事件就弹系统确认；没有就返回 manual，由界面给出菜单步骤 */
+export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'manual'> {
+  if (!bip) return 'manual';
+  const ev = bip;
+  bip = null;
+  await ev.prompt();
+  const choice = await ev.userChoice;
+  return choice.outcome;
+}
+
+export function manualInstallTip(): string {
+  return isIOS()
+    ? '在 Safari 底部点分享按钮，选「添加到主屏幕」就能装到桌面。'
+    : '在浏览器地址栏右侧点安装图标，或打开菜单选「安装应用 / 添加到主屏幕」。';
 }

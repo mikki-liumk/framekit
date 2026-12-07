@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store';
-import InstallHint from './InstallHint';
 
 export default function ImportView() {
   const importFile = useStore((s) => s.importFile);
@@ -53,7 +52,6 @@ export default function ImportView() {
           </div>
         </div>
       )}
-      <InstallHint />
       <div
         className={`dropzone ${over ? 'over' : ''}`}
         onDragOver={(e) => {
