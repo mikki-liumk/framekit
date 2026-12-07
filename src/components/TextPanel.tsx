@@ -3,7 +3,7 @@ import { getVideo, useStore } from '../store';
 import { grabFrame, seekTo } from '../core/video';
 import { addText, applyAdjust } from '../core/image';
 import type { TextPos } from '../core/types';
-import { FONTS, TEXT_PRESETS, ensureTextFont } from '../core/text';
+import { FONTS, TEXT_PRESETS, ensureTextFont, loadCustomPresets, saveCustomPresets, type CustomPreset } from '../core/text';
 
 const POSITIONS: { id: TextPos; label: string }[] = [
   { id: 'top-left', label: '左上' },
@@ -49,6 +49,9 @@ export default function TextPanel() {
   const setFrameText = useStore((s) => s.setFrameText);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [showPerFrame, setShowPerFrame] = useState(false);
+  const [custom, setCustom] = useState<CustomPreset[]>(() => loadCustomPresets());
+  const [saving, setSaving] = useState(false);
+  const [presetName, setPresetName] = useState('');
 
   const selected = useMemo(
     () => frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time),
@@ -93,6 +96,11 @@ export default function TextPanel() {
     text.strokeColor,
     text.position,
     text.font,
+    text.vertical,
+    text.gradient,
+    text.color2,
+    text.sticker,
+    text.stickerColor,
     text.bg,
     text.bgColor,
     text.shadow,
@@ -104,6 +112,25 @@ export default function TextPanel() {
   ]);
 
   const set = (p: Partial<typeof text>) => patchExport({ text: { ...text, ...p } });
+
+  const applyCustom = (c: CustomPreset) => patchExport({ text: { ...text, ...c.spec, enabled: true } });
+
+  const saveCustom = () => {
+    const label = presetName.trim() || `我的样式 ${custom.length + 1}`;
+    const { content: _c, enabled: _e, ...spec } = text;
+    const item: CustomPreset = { id: `c${Date.now()}`, label: label.slice(0, 8), spec };
+    const list = [...custom, item];
+    setCustom(list);
+    saveCustomPresets(list);
+    setPresetName('');
+    setSaving(false);
+  };
+
+  const removeCustom = (id: string) => {
+    const list = custom.filter((c) => c.id !== id);
+    setCustom(list);
+    saveCustomPresets(list);
+  };
 
   return (
     <section>
@@ -126,7 +153,39 @@ export default function TextPanel() {
                 {p.label}
               </button>
             ))}
+            {custom.map((c) => (
+              <span key={c.id} className="preset-chip custom">
+                <button className="chip-apply" onClick={() => applyCustom(c)} title="套用这个样式">
+                  {c.label}
+                </button>
+                <button className="chip-del" onClick={() => removeCustom(c.id)} title="删除这个预设">
+                  ×
+                </button>
+              </span>
+            ))}
           </div>
+          {saving ? (
+            <div className="save-preset-row">
+              <input
+                autoFocus
+                value={presetName}
+                maxLength={8}
+                placeholder="给样式起个名字，如：我的黄字"
+                onChange={(e) => setPresetName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveCustom();
+                  if (e.key === 'Escape') setSaving(false);
+                }}
+              />
+              <button className="btn small" onClick={saveCustom}>
+                保存
+              </button>
+            </div>
+          ) : (
+            <button className="link" onClick={() => setSaving(true)}>
+              ＋ 把当前样式存为预设
+            </button>
+          )}
           <div className="text-preview-row">
             <canvas ref={canvasRef} width={240} height={240} className="text-preview" />
             <div className="text-preview-side">
@@ -166,6 +225,36 @@ export default function TextPanel() {
               <span>手写感</span>
             </label>
           </div>
+          <div className="deco-row">
+            <label className="switch inline" title="一行字变成一列，多行从右往左">
+              <input type="checkbox" checked={text.vertical} onChange={(e) => set({ vertical: e.target.checked })} />
+              <span>竖排</span>
+            </label>
+            <label className="switch inline" title="字色从浅到深渐变">
+              <input type="checkbox" checked={text.gradient} onChange={(e) => set({ gradient: e.target.checked })} />
+              <span>渐变</span>
+            </label>
+            <label className="switch inline" title="文字块外面加一圈波浪边">
+              <input type="checkbox" checked={text.sticker} onChange={(e) => set({ sticker: e.target.checked })} />
+              <span>贴纸边</span>
+            </label>
+          </div>
+          {(text.gradient || text.sticker) && (
+            <div className="text-colors">
+              {text.gradient && (
+                <label className="color-field" title="渐变尾色（顶部用字色）">
+                  <input type="color" value={toHex(text.color2)} onChange={(e) => set({ color2: e.target.value })} />
+                  <span>渐变尾色</span>
+                </label>
+              )}
+              {text.sticker && (
+                <label className="color-field" title="贴纸底色">
+                  <input type="color" value={toHex(text.stickerColor)} onChange={(e) => set({ stickerColor: e.target.value })} />
+                  <span>贴纸底色</span>
+                </label>
+              )}
+            </div>
+          )}
           <label className="field compact">
             <span>字号</span>
             <input

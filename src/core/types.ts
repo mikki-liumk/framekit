@@ -90,6 +90,14 @@ export interface TextSpec {
   shadow: number;
   /** 手写感：每个字轻微歪斜，像手写 */
   wobble: boolean;
+  /** 竖排：一行字变成一列，多行从右往左排 */
+  vertical: boolean;
+  /** 渐变填充：从 color 渐变到 color2 */
+  gradient: boolean;
+  color2: string;
+  /** 波浪边贴纸底 */
+  sticker: boolean;
+  stickerColor: string;
 }
 
 export type TextPos =

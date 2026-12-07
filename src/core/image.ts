@@ -670,9 +670,80 @@ function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   ctx.closePath();
 }
 
+/** 圆角矩形边界上的点与法线，用来做波浪边 */
+function roundedRectPoint(t: number, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, w / 2, h / 2);
+  const P = 2 * (w - 2 * rr) + 2 * (h - 2 * rr) + 2 * Math.PI * rr;
+  let d = t * P;
+  const segs = [
+    { len: w - 2 * rr, at: (u: number) => ({ px: x + rr + u, py: y, nx: 0, ny: -1 }) },
+    {
+      len: (Math.PI * rr) / 2,
+      at: (u: number) => {
+        const a = -Math.PI / 2 + u / rr;
+        return { px: x + w - rr + Math.cos(a) * rr, py: y + rr + Math.sin(a) * rr, nx: Math.cos(a), ny: Math.sin(a) };
+      },
+    },
+    { len: h - 2 * rr, at: (u: number) => ({ px: x + w, py: y + rr + u, nx: 1, ny: 0 }) },
+    {
+      len: (Math.PI * rr) / 2,
+      at: (u: number) => {
+        const a = u / rr;
+        return { px: x + w - rr + Math.cos(a) * rr, py: y + h - rr + Math.sin(a) * rr, nx: Math.cos(a), ny: Math.sin(a) };
+      },
+    },
+    { len: w - 2 * rr, at: (u: number) => ({ px: x + w - rr - u, py: y + h, nx: 0, ny: 1 }) },
+    {
+      len: (Math.PI * rr) / 2,
+      at: (u: number) => {
+        const a = Math.PI / 2 + u / rr;
+        return { px: x + rr + Math.cos(a) * rr, py: y + h - rr + Math.sin(a) * rr, nx: Math.cos(a), ny: Math.sin(a) };
+      },
+    },
+    { len: h - 2 * rr, at: (u: number) => ({ px: x, py: y + h - rr - u, nx: -1, ny: 0 }) },
+    {
+      len: (Math.PI * rr) / 2,
+      at: (u: number) => {
+        const a = Math.PI + u / rr;
+        return { px: x + rr + Math.cos(a) * rr, py: y + rr + Math.sin(a) * rr, nx: Math.cos(a), ny: Math.sin(a) };
+      },
+    },
+  ];
+  for (const seg of segs) {
+    if (d <= seg.len) return seg.at(d);
+    d -= seg.len;
+  }
+  return segs[0].at(0);
+}
+
+/** 波浪边：沿圆角矩形走一圈，法线方向做正弦起伏 */
+function wavyPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  amp: number,
+  waves: number,
+) {
+  const N = 260;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const p = roundedRectPoint(t, x, y, w, h, r);
+    const off = Math.sin(t * Math.PI * 2 * waves) * amp;
+    const px = p.px + p.nx * off;
+    const py = p.py + p.ny * off;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 /**
  * 在图上写字：位置按九宫格，字号与描边按 240 宽的设计值等比缩放，
- * 超宽时自动缩字号；支持字体、背景（胶囊/荧光笔）、投影和手写感。
+ * 超宽时自动缩字号；支持字体、背景、投影、手写感、竖排、渐变与波浪边贴纸。
  */
 export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: string): HTMLCanvasElement {
   const content = (override ?? spec.content).trim();
@@ -687,27 +758,49 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
   const scale = out.width / 240;
   const font = fontById(spec.font);
   const lines = content.split('\n').slice(0, 3);
-  const maxWidth = out.width * 0.9;
-  let size = Math.max(8, spec.size * scale);
+  const maxW = out.width * 0.9;
+  const maxH = out.height * 0.9;
   const setFont = (px: number) => {
     ctx.font = `${font.weight} ${px}px ${font.stack}`;
   };
-  setFont(size);
-  let widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
-  if (widest > maxWidth) {
-    size = Math.max(8, (size * maxWidth) / widest);
-    setFont(size);
-    widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+
+  /** 文字块尺寸：横排按行宽，竖排按列数 × 每列字数 */
+  const measure = (px: number) => {
+    setFont(px);
+    if (spec.vertical) {
+      const cols = lines.length;
+      const maxChars = Math.max(...lines.map((l) => Array.from(l).length));
+      return { w: cols * px * 1.16, h: maxChars * px * 0.98 };
+    }
+    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    return { w: widest, h: lines.length * px * 1.22 };
+  };
+
+  let size = Math.max(8, spec.size * scale);
+  let box = measure(size);
+  for (let i = 0; i < 24 && (box.w > maxW || box.h > maxH); i++) {
+    size *= 0.92;
+    box = measure(size);
   }
 
-  const lineH = size * 1.22;
-  const blockH = lineH * lines.length;
-  const padX = spec.bg === 'capsule' ? size * 0.55 : spec.bg === 'marker' ? size * 0.3 : 0;
-  const padY = spec.bg === 'capsule' ? size * 0.4 : spec.bg === 'marker' ? size * 0.18 : 0;
-  const boxW = widest + padX * 2;
-  const boxH = blockH + padY * 2;
+  const padX = spec.sticker
+    ? size * (spec.vertical ? 0.8 : 0.55)
+    : spec.bg === 'capsule'
+      ? size * 0.55
+      : spec.bg === 'marker'
+        ? size * 0.3
+        : 0;
+  const padY = spec.sticker
+    ? size * (spec.vertical ? 0.35 : 0.45)
+    : spec.bg === 'capsule'
+      ? size * 0.4
+      : spec.bg === 'marker'
+        ? size * 0.18
+        : 0;
+  const boxW = box.w + padX * 2;
+  const boxH = box.h + padY * 2;
 
-  const margin = Math.max(4, 10 * scale);
+  const margin = Math.max(4, 12 * scale);
   const pos = spec.position;
   const align = pos.endsWith('left') ? 'left' : pos.endsWith('right') ? 'right' : 'center';
   const boxLeft = align === 'left' ? margin : align === 'right' ? out.width - margin - boxW : (out.width - boxW) / 2;
@@ -717,7 +810,26 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
       ? out.height - margin - boxH
       : (out.height - boxH) / 2;
 
-  if (spec.bg !== 'none') {
+  // 贴纸整体轻微歪一点，更像贴上去的
+  const tilt = spec.sticker ? -0.045 : 0;
+  if (tilt) {
+    ctx.save();
+    ctx.translate(boxLeft + boxW / 2, boxTop + boxH / 2);
+    ctx.rotate(tilt);
+    ctx.translate(-(boxLeft + boxW / 2), -(boxTop + boxH / 2));
+  }
+
+  if (spec.sticker) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 8 * scale;
+    ctx.shadowOffsetY = 3 * scale;
+    ctx.fillStyle = spec.stickerColor;
+    const waves = Math.max(10, Math.round((2 * (boxW + boxH)) / (size * 1.5)));
+    wavyPath(ctx, boxLeft, boxTop, boxW, boxH, boxH * 0.18, size * 0.075, waves);
+    ctx.fill();
+    ctx.restore();
+  } else if (spec.bg !== 'none') {
     ctx.save();
     ctx.fillStyle = spec.bgColor;
     const radius = spec.bg === 'capsule' ? boxH / 2 : Math.min(10 * scale, boxH / 3);
@@ -726,8 +838,15 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
     ctx.restore();
   }
 
-  const textLeft = boxLeft + padX;
-  const textW = boxW - padX * 2;
+  // 渐变填充：从文字块顶部到底部
+  let fill: string | CanvasGradient = spec.color;
+  if (spec.gradient) {
+    const g = ctx.createLinearGradient(0, boxTop, 0, boxTop + boxH);
+    g.addColorStop(0, spec.color);
+    g.addColorStop(1, spec.color2);
+    fill = g;
+  }
+
   const strokeW = spec.stroke * scale;
   ctx.lineJoin = 'round';
   ctx.miterLimit = 2;
@@ -737,45 +856,66 @@ export function addText(src: HTMLCanvasElement, spec: TextSpec, override?: strin
     ctx.shadowOffsetY = spec.shadow * scale * 0.4;
   }
 
-  /** 画一行：普通模式整行画，手写模式逐字轻微旋转、错位 */
-  const drawLine = (line: string, lineIndex: number) => {
-    const y = boxTop + padY + lineH * (lineIndex + 0.5);
-    const paint = (text: string, x: number, yy: number) => {
+  /** 收集每个字的中心点，横排、竖排、手写共用一套绘制 */
+  const glyphs: { ch: string; x: number; y: number; seed: number }[] = [];
+  const textLeft = boxLeft + padX;
+  const textW = boxW - padX * 2;
+
+  if (spec.vertical) {
+    const colW = size * 1.16;
+    const charH = size * 0.98;
+    lines.forEach((line, ci) => {
+      const chars = Array.from(line);
+      const cx = textLeft + colW * (lines.length - 1 - ci) + colW / 2;
+      const startY = boxTop + padY + (box.h - chars.length * charH) / 2;
+      chars.forEach((ch, k) => {
+        glyphs.push({ ch, x: cx, y: startY + charH * (k + 0.5), seed: ch.charCodeAt(0) + ci * 31 + k * 17 });
+      });
+    });
+  } else {
+    const lineH = size * 1.22;
+    lines.forEach((line, li) => {
+      const chars = Array.from(line);
+      setFont(size);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      const total = widths.reduce((a, b) => a + b, 0);
+      let cursor =
+        align === 'left' ? textLeft : align === 'right' ? textLeft + textW - total : textLeft + textW / 2 - total / 2;
+      const y = boxTop + padY + lineH * (li + 0.5);
+      chars.forEach((ch, k) => {
+        glyphs.push({ ch, x: cursor + widths[k] / 2, y, seed: ch.charCodeAt(0) + li * 31 + k * 17 });
+        cursor += widths[k];
+      });
+    });
+  }
+
+  ctx.textAlign = 'center';
+  for (const g of glyphs) {
+    const paint = () => {
       if (strokeW > 0) {
         ctx.strokeStyle = spec.strokeColor;
         ctx.lineWidth = strokeW * 2;
-        ctx.strokeText(text, x, yy);
+        ctx.strokeText(g.ch, 0, 0);
       }
-      ctx.fillStyle = spec.color;
-      ctx.fillText(text, x, yy);
+      ctx.fillStyle = fill;
+      ctx.fillText(g.ch, 0, 0);
     };
-
-    if (!spec.wobble) {
-      ctx.textAlign = align;
-      const x = align === 'left' ? textLeft : align === 'right' ? textLeft + textW : textLeft + textW / 2;
-      paint(line, x, y);
-      return;
-    }
-
-    const chars = Array.from(line);
-    const widths = chars.map((ch) => ctx.measureText(ch).width);
-    const total = widths.reduce((a, b) => a + b, 0);
-    let cursor = align === 'left' ? textLeft : align === 'right' ? textLeft + textW - total : textLeft + textW / 2 - total / 2;
-    ctx.textAlign = 'center';
-    chars.forEach((ch, k) => {
-      const seed = ch.charCodeAt(0) + lineIndex * 31 + k * 17;
-      const angle = Math.sin(seed) * 0.07;
-      const dy = Math.sin(seed * 1.7) * size * 0.035;
-      const cx = cursor + widths[k] / 2;
+    if (spec.wobble) {
+      const angle = Math.sin(g.seed) * 0.07;
+      const dy = Math.sin(g.seed * 1.7) * size * 0.035;
       ctx.save();
-      ctx.translate(cx, y + dy);
+      ctx.translate(g.x, g.y + dy);
       ctx.rotate(angle);
-      paint(ch, 0, 0);
+      paint();
       ctx.restore();
-      cursor += widths[k];
-    });
-  };
+    } else {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      paint();
+      ctx.restore();
+    }
+  }
 
-  lines.forEach((line, i) => drawLine(line, i));
+  if (tilt) ctx.restore();
   return out;
 }

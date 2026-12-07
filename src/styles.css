@@ -1482,3 +1482,49 @@ select:focus {
   padding: 6px 8px;
   font-size: 12px;
 }
+
+/* 自定义文字预设 */
+.preset-chip.custom {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  overflow: hidden;
+}
+.preset-chip.custom .chip-apply {
+  padding: 5px 4px 5px 10px;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.preset-chip.custom .chip-del {
+  padding: 0 7px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.preset-chip.custom .chip-del:hover {
+  color: #e8382f;
+}
+.save-preset-row {
+  display: flex;
+  gap: 6px;
+}
+.save-preset-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+.deco-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}

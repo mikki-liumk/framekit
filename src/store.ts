@@ -111,6 +111,11 @@ const DEFAULT_EXPORT_OPTIONS: Omit<ExportOptions, 'platform'> = {
     bgColor: 'rgba(18,16,12,0.72)',
     shadow: 0,
     wobble: false,
+    vertical: false,
+    gradient: false,
+    color2: '#ffe24a',
+    sticker: false,
+    stickerColor: '#ffffff',
   },
 };
 
@@ -250,7 +255,13 @@ export const useStore = create<State>((set, get) => ({
         adjust: saved.adjust ?? {},
         texts: saved.texts ?? {},
         copy: saved.copy,
-        exportOptions: { ...DEFAULT_EXPORT_OPTIONS, ...saved.exportOptions, style: sanitizeStyle(saved.exportOptions?.style) },
+        exportOptions: {
+          ...DEFAULT_EXPORT_OPTIONS,
+          ...saved.exportOptions,
+          // 老会话里没有竖排/渐变/贴纸这些字段，补上默认值
+          text: { ...DEFAULT_EXPORT_OPTIONS.text, ...(saved.exportOptions?.text ?? {}) },
+          style: sanitizeStyle(saved.exportOptions?.style),
+        },
         target: saved.target,
         platform: saved.platform,
         activeId: saved.frames.find((f) => f.selected)?.id ?? saved.frames[0]?.id ?? null,
