@@ -72,7 +72,7 @@ function cloneCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-function styleKey(
+export function styleKey(
   video: HTMLVideoElement,
   time: number,
   opts: ExportOptions,
@@ -94,7 +94,7 @@ function styleKey(
   ].join('|');
 }
 
-function readStyleCache(key: string): HTMLCanvasElement | null {
+export function readStyleCache(key: string): HTMLCanvasElement | null {
   const hit = styleCache.get(key);
   if (!hit) return null;
   // LRU：命中后移到队尾
@@ -103,7 +103,7 @@ function readStyleCache(key: string): HTMLCanvasElement | null {
   return cloneCanvas(hit);
 }
 
-function writeStyleCache(key: string, c: HTMLCanvasElement) {
+export function writeStyleCache(key: string, c: HTMLCanvasElement) {
   const bytes = c.width * c.height * 4;
   if (bytes > STYLE_CACHE_MAX_BYTES / 4) return;
   if (styleCache.has(key)) {
@@ -119,6 +119,50 @@ function writeStyleCache(key: string, c: HTMLCanvasElement) {
     styleCacheBytes -= evicted.width * evicted.height * 4;
     styleCache.delete(oldest);
   }
+}
+
+export interface CropResult {
+  canvas: HTMLCanvasElement;
+  /** 抠图去掉的画面比例，用来提示是否误伤主体 */
+  removed: number;
+}
+
+/**
+ * 按取景框从原分辨率截正方形；没有取景框时退回自动居中裁切。
+ * 导出与整套预览共用同一套裁切参数，保证预览和成品一致。
+ */
+export function cropSquare(
+  video: HTMLVideoElement,
+  crop: Crop | undefined,
+  outSize: number,
+  autoCutout: boolean,
+  work: number,
+  adj?: Adjust,
+): CropResult {
+  if (crop) {
+    const vw = video.videoWidth || 1;
+    const vh = video.videoHeight || 1;
+    const side = Math.max(16, crop.side * Math.min(vw, vh));
+    const x = Math.min(Math.max(crop.cx * vw, side / 2), vw - side / 2);
+    const y = Math.min(Math.max(crop.cy * vh, side / 2), vh - side / 2);
+    let c = grabSquare(video, x, y, side, outSize);
+    let removed = 0;
+    if (autoCutout) {
+      const r = cutoutBackground(c, 30);
+      c = r.canvas;
+      removed = r.removed;
+    }
+    return { canvas: adj ? applyAdjust(c, adj) : c, removed };
+  }
+  let c = grabFrame(video, work, work);
+  let removed = 0;
+  if (autoCutout) {
+    const r = cutoutBackground(c, 30);
+    c = r.canvas;
+    removed = r.removed;
+  }
+  c = centerSquare(c, outSize);
+  return { canvas: adj ? applyAdjust(c, adj) : c, removed };
 }
 
 function checkFile(blob: Blob, w: number, h: number, spec: AssetSpec): string[] {
@@ -207,29 +251,9 @@ export async function buildPackage(
     work = workSize,
     adj?: Adjust,
   ): HTMLCanvasElement {
-    lastCutoutRemoved = 0;
-    if (crop) {
-      const vw = video.videoWidth || 1;
-      const vh = video.videoHeight || 1;
-      const side = Math.max(16, crop.side * Math.min(vw, vh));
-      const x = Math.min(Math.max(crop.cx * vw, side / 2), vw - side / 2);
-      const y = Math.min(Math.max(crop.cy * vh, side / 2), vh - side / 2);
-      let c = grabSquare(video, x, y, side, outSize);
-      if (autoCutout) {
-        const r = cutoutBackground(c, 30);
-        c = r.canvas;
-        lastCutoutRemoved = r.removed;
-      }
-      return adj ? applyAdjust(c, adj) : c;
-    }
-    let c = grabFrame(video, work, work);
-    if (autoCutout) {
-      const r = cutoutBackground(c, 30);
-      c = r.canvas;
-      lastCutoutRemoved = r.removed;
-    }
-    c = centerSquare(c, outSize);
-    return adj ? applyAdjust(c, adj) : c;
+    const r = cropSquare(video, crop, outSize, autoCutout, work, adj);
+    lastCutoutRemoved = r.removed;
+    return r.canvas;
   }
 
   for (let i = 0; i < selected.length; i++) {

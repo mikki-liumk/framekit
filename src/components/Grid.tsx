@@ -89,6 +89,8 @@ export default function Grid() {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      // 整套预览弹层打开时，方向键留给弹层自己用
+      if (document.body.classList.contains('modal-open')) return;
       if (list.length === 0) return;
       const idx = list.findIndex((f) => f.id === activeId);
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {

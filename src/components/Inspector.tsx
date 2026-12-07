@@ -4,6 +4,7 @@ import { PROFILES } from '../core/platforms';
 import CropBox from './CropBox';
 import StylePicker from './StylePicker';
 import TextPanel from './TextPanel';
+import PreviewWall from './PreviewWall';
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
@@ -45,6 +46,7 @@ export default function Inspector() {
   const runExport = useStore((s) => s.runExport);
   const exporting = useStore((s) => s.exporting);
   const result = useStore((s) => s.result);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const selected = useMemo(
     () => frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time),
@@ -254,9 +256,21 @@ export default function Inspector() {
         </ul>
       </section>
 
+      <button
+        className="btn ghost wide preview-entry"
+        disabled={selected.length === 0}
+        onClick={() => setPreviewOpen(true)}
+      >
+        先看整套效果 · 表情墙 / 聊天模拟
+      </button>
+
       <button className="btn primary wide" disabled={exporting || selected.length === 0} onClick={() => void runExport()}>
         {exporting ? '正在打包…' : `导出 ${selected.length} 张素材包`}
       </button>
+
+      {previewOpen && (
+        <PreviewWall onClose={() => setPreviewOpen(false)} onExport={() => void runExport()} />
+      )}
 
       {result && (
         <section className="result">
