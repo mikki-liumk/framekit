@@ -341,3 +341,31 @@
 - 导出主按钮直接打包，不必再进抽屉翻到底：手机端导出 = 点一次「导出 N 张」（0.85 秒出结果）。
 - 实测 390×844：4 个按钮贴底（bottom=844），三个 tab 切换 0.65 秒级，抽屉展开后风格/导出分区正确；零控制台报错。
 - 截图：`docs/c1-workbench.png`、`docs/c2-mobile-tabs.png`、`docs/c2-mobile-style.png`、`docs/c2-mobile-export.png`。
+
+## 第十八轮：发布上线 + 模板 + 首页引导 + 可访问性（A/B5/C3/C4，2026-12-07）
+
+### 路线 A：发布
+- 已发布到 **https://framekit-hva9bheq.manus.space**（静态托管，`pnpm install && pnpm build → dist`），并改为公开访问：匿名请求 200，`manifest.webmanifest` 200。
+- 首页安装引导：`display-mode` 检测，已装不显示；Android 捕获 `beforeinstallprompt` 给「安装」按钮，iOS 给「分享 → 添加到主屏幕」；「以后再说」写入 localStorage 不再打扰。
+- 离线提示：AI 风格在断网且模型未缓存时提示「先联网下载一次约 8MB 模型」，并跳过自动试跑，不再出现 `Failed to fetch`。
+- 版本与更新：`__BUILD__` 注入构建号，SW 注册为 `/sw.js?v=<build>`，缓存名 `framekit-<build>`，新 SW activate 时清旧缓存；页面由旧 SW 管理时右下角弹「有新版本，刷新后生效」。生产构建实测缓存名 `framekit-mxd8u92w`。
+- 已知限制：平台静态托管不发 COOP/COEP，线上 `crossOriginIsolated === false`，onnxruntime wasm 退回单线程（本地 dev 是多线程）。要恢复多线程需要开 `features.server`（一次性升级 + 托管成本），暂不擅自升级。
+- 导出结果页新增「下一步：去平台投稿」清单，带微信表情开放平台 / 抖音表情创作页链接。
+
+### B5 整套版式模板
+- 右栏风格分区顶部新增 5 个模板：无字纯图 / 上图下字 / 贴纸居中 / 圆角白边 / 双行字幕；只改样式组合（画风、描边、文字样式），不动选帧、取景和文字内容；有单帧例外时提示「N 张单帧例外未动」。
+- 实测：套用「贴纸居中」后 `text.sticker=true、position=center、font=round`；「圆角白边」后 `bg=capsule、outline=3`；预览 7 格正常。
+
+### C3 首页与示例
+- 入口页加「没有视频？用 10 秒示例试试」：本地打包 `public/sample.mp4`（480×480，9 秒，105KB），点击后 0.19 秒导入完成，全程不联网。
+- 三步说明保留在示例按钮下方。
+
+### C4 可访问性与快捷键
+- 网格卡片支持 Tab 聚焦、Enter/空格加入或取消、X 排除，`aria-pressed` 与 `aria-label` 补上；聚焦描边 2px 主题色。
+- 顶栏「快捷键 ?」按钮，按 `?` 打开面板（8 条快捷键），Esc 或点遮罩关闭；输入框内不触发。
+- 实测：Tab 到卡片后 Enter 选中数 8 → 7，焦点描边 `solid 2px`；面板 8 行，Esc 关闭正常；零控制台报错。
+
+### 小修
+- GIF 预览底部注明「只显示首帧，导出时才是逐帧动画」。
+- 已选胶片条可收起/展开（记忆到 localStorage），手机上少挡一格网格。
+- 截图：`docs/route-a-result.png`、`docs/template-preview.png`、`docs/shortcuts.png`。

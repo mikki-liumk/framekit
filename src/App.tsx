@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import ImportView from './components/ImportView';
 import SettingsView from './components/SettingsView';
@@ -23,6 +23,9 @@ function Header() {
       </div>
       <div className="header-right">
         {info && <span className="file-chip" title={info.fileName}>{info.fileName}</span>}
+        <button className="btn ghost small" onClick={() => window.dispatchEvent(new Event('fk-help'))}>
+          快捷键 ?
+        </button>
         {stage !== 'import' && (
           <button className="btn ghost" onClick={reset}>
             换一个视频
@@ -64,18 +67,71 @@ function ProgressOverlay() {
   );
 }
 
+function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  const rows: [string, string][] = [
+    ['← → / ↑ ↓', '在网格里移动选中帧'],
+    ['空格', '加入或取消当前帧'],
+    ['Enter', '在卡片上加入或取消'],
+    ['X', '排除或恢复当前帧'],
+    ['Tab', '在卡片、胶片条、按钮间移动'],
+    ['?', '打开或关闭这个面板'],
+    ['Esc', '关闭弹层 / 这个面板'],
+    ['双击时间轴缩略图', '加入或取消该帧'],
+  ];
+  return (
+    <div className="sc-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="快捷键">
+      <div className="sc-card" onClick={(e) => e.stopPropagation()}>
+        <h3>快捷键</h3>
+        <div className="sc-list">
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <span>{v}</span>
+              <kbd>{k}</kbd>
+            </div>
+          ))}
+        </div>
+        <button className="btn ghost wide" onClick={onClose}>
+          知道了
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const stage = useStore((s) => s.stage);
   const error = useStore((s) => s.error);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     document.title = '抽帧台 · 视频转表情包';
     void useStore.getState().checkSaved();
   }, []);
 
+  useEffect(() => {
+    const open = () => setHelp(true);
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable;
+      if (e.key === '?' && !typing) {
+        e.preventDefault();
+        setHelp((v) => !v);
+      } else if (e.key === 'Escape') {
+        setHelp(false);
+      }
+    };
+    window.addEventListener('fk-help', open);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('fk-help', open);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
   return (
     <div className="app">
       <Header />
+      {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       {error && (
         <div className="error-bar">
           <span>{error}</span>

@@ -4,6 +4,7 @@ import { PROFILES } from '../core/platforms';
 import { checkConsistency } from '../core/consistency';
 import CropBox from './CropBox';
 import StylePicker from './StylePicker';
+import TemplateBar from './TemplateBar';
 import TextPanel from './TextPanel';
 import PreviewWall from './PreviewWall';
 
@@ -165,6 +166,7 @@ export default function Inspector({ focus }: { focus?: GroupId | null }) {
         open={openGroup.style}
         onToggle={toggleGroup}
       >
+      <TemplateBar />
       <section>
         <h3>平台</h3>
         <div className="seg">
@@ -470,6 +472,27 @@ export default function Inspector({ focus }: { focus?: GroupId | null }) {
               ))
             )}
           </ul>
+          <div className="next-steps">
+            <b>下一步：去平台投稿</b>
+            <ol>
+              <li>解压素材包，确认主图、封面、图标、横幅都在，文件大小没超限。</li>
+              <li>
+                微信：
+                <a href="https://sticker.weixin.qq.com" target="_blank" rel="noreferrer">
+                  微信表情开放平台
+                </a>
+                → 新建表情包 → 按顺序上传。
+              </li>
+              <li>
+                抖音：
+                <a href="https://effect.douyin.com/emoji/creation" target="_blank" rel="noreferrer">
+                  抖音表情创作页
+                </a>
+                → 上传同一套素材。
+              </li>
+              <li>名称、介绍、含义词、版权已填在「文字与文案」里，直接复制。</li>
+            </ol>
+          </div>
           {bad.length > 0 && (
             <button
               className="btn ghost wide"

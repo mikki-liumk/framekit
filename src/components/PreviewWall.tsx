@@ -489,7 +489,10 @@ export default function PreviewWall({ onClose, onExport }: Props) {
         </div>
 
         <footer className="pv-foot">
-          <span className="muted small">预览和导出走同一套裁切与画风，改文字只重画文字。</span>
+          <span className="muted small">
+            {opts.animated ? 'GIF 预览只显示首帧，导出时才是逐帧动画；' : ''}
+            预览和导出走同一套裁切与画风，改文字只重画文字。
+          </span>
           <div className="pv-foot-btns">
             <button className="btn ghost small" onClick={onClose}>
               继续调整

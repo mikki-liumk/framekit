@@ -47,6 +47,7 @@ export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }
   const [load, setLoad] = useState(0);
   const [preview, setPreview] = useState<{ key: string; url: string } | null>(null);
   const [err, setErr] = useState('');
+  const [offlineWarn, setOfflineWarn] = useState(false);
   const runId = useRef(0);
   /** 预览结果缓存：同一帧同一风格来回切换时不用再推理 */
   const cache = useRef(new Map<string, string>());
@@ -55,6 +56,28 @@ export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }
   const frame = frames.find((f) => f.id === activeId);
   const adj = (activeId != null ? adjusts[activeId] : undefined) ?? { brightness: 0, contrast: 0, flip: false };
   const ai = isAiStyle(style);
+
+  // 断网且模型没缓存过时提前说清楚，别让用户等到报错
+  useEffect(() => {
+    setOfflineWarn(false);
+    if (!isAiStyle(style) || navigator.onLine) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const cache = await caches.open('framekit-models-v1');
+        const hit = await cache.match(`models/${AI_MODELS[style].file}`);
+        if (!hit && !cancelled) setOfflineWarn(true);
+      } catch {
+        if (!cancelled) setOfflineWarn(true);
+      }
+    })();
+    const online = () => setOfflineWarn(false);
+    window.addEventListener('online', online);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', online);
+    };
+  }, [style]);
 
   useEffect(() => {
     const v = getVideo();
@@ -83,6 +106,22 @@ export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }
   const runPreview = async () => {
     const v = getVideo();
     if (!v || !frame || !isAiStyle(style)) return;
+    // 断网且模型没缓存：直接给可读提示，不去撞 fetch
+    if (!navigator.onLine) {
+      let cached = false;
+      try {
+        const c = await caches.open('framekit-models-v1');
+        cached = Boolean(await c.match(`models/${AI_MODELS[style].file}`));
+      } catch {
+        cached = false;
+      }
+      if (!cached) {
+        setOfflineWarn(true);
+        setErr('');
+        setBusy(false);
+        return;
+      }
+    }
     const id = ++runId.current;
     setBusy(true);
     setErr('');
@@ -107,7 +146,7 @@ export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }
 
   // 换风格时先看缓存，没有再自动生成一次，省掉“预览当前帧”这一步
   useEffect(() => {
-    if (!ai || !frame) return;
+    if (!ai || !frame || offlineWarn) return;
     const hit = cache.current.get(previewKey);
     if (hit) {
       setPreview({ key: previewKey, url: hit });
@@ -115,7 +154,7 @@ export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }
     }
     void runPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewKey]);
+  }, [previewKey, offlineWarn]);
 
   const phText = busy ? (load > 0 && load < 1 ? `下载模型 ${Math.round(load * 100)}%` : '生成中…') : '尚未预览';
 
@@ -141,6 +180,9 @@ export default function StylePicker({ onlyThis = false }: { onlyThis?: boolean }
 
       {ai && (
         <div className="ai-box">
+          {offlineWarn && (
+            <p className="warn small">当前离线，这个风格要先联网下载一次模型（约 8MB），下载过后离线也能用。</p>
+          )}
           <p className="muted small">
             {AI_MODELS[style].hint}。{aiSpeedHint(style)}；模型在本机运行，图片不上传。
           </p>

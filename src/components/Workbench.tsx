@@ -46,6 +46,12 @@ function Filmstrip() {
     () => frames.filter((f) => f.selected && !f.excluded).sort((a, b) => a.time - b.time),
     [frames],
   );
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('fk-film-collapsed') === '1');
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem('fk-film-collapsed', next ? '1' : '0');
+  };
   if (selected.length === 0) return null;
   const jump = (id: number) => {
     setActive(id);
@@ -53,13 +59,19 @@ function Filmstrip() {
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   return (
-    <div className="filmstrip">
+    <div className={`filmstrip ${collapsed ? 'collapsed' : ''}`}>
       <div className="filmstrip-head">
         <b>已选 {selected.length} 张</b>
-        <button className="link" onClick={() => setFilter('kept')}>
-          只看已选
-        </button>
+        <span className="filmstrip-tools">
+          <button className="link" onClick={() => setFilter('kept')}>
+            只看已选
+          </button>
+          <button className="link" onClick={toggle}>
+            {collapsed ? '展开' : '收起'}
+          </button>
+        </span>
       </div>
+      {!collapsed && (
       <div className="filmstrip-track">
         {selected.map((f, i) => (
           <button
@@ -73,6 +85,7 @@ function Filmstrip() {
           </button>
         ))}
       </div>
+      )}
     </div>
   );
 }

@@ -22,9 +22,23 @@ const Card = memo(function Card({ frame, active, single, onSelect, onActive, onE
     <div
       className={`card ${frame.selected ? 'sel' : ''} ${frame.excluded ? 'out' : ''} ${active ? 'active' : ''} tier-${frame.tier}`}
       data-fid={frame.id}
+      role="button"
+      tabIndex={0}
+      aria-pressed={frame.selected}
+      aria-label={`${fmt(frame.time)} 的画面，${frame.score} 分，${frame.selected ? '已选' : '未选'}`}
       onClick={() => {
         onActive(frame.id);
         if (active) onSelect(frame.id);
+      }}
+      onFocus={() => onActive(frame.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(frame.id);
+        } else if (e.key === 'x' || e.key === 'X') {
+          e.preventDefault();
+          onExclude(frame.id);
+        }
       }}
       title={`${fmt(frame.time)} · ${frame.score} 分 · 再点一次加入/取消`}
     >
