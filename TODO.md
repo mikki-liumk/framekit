@@ -374,3 +374,10 @@
 - 反馈：「提示可以安装，点完以后再说就没了」。改为「以后再说」只静默 7 天（localStorage `fk-install-hide-until` 存到期时间戳，见 src/core/pwa.ts），到期或刷新后自动再出现。
 - 顶栏在非独立窗口下常驻「安装到桌面」按钮，随时可召回提示（派发 `fk-install-show` 事件）。
 - 实测（dev 3000）：点「以后再说」后提示消失，`fk-install-hide-until=1797251438870`（7 天后）；点顶栏按钮提示重新弹出；离线提示、胶片条收起、投稿清单、GIF 说明均正常，零报错。提交 be477de，未发布。
+
+## 第十九轮补充（图标与 PWA 资产清理）
+- 排查：源码中已无旧橙色播放图标（特征色 #E8A33D、路径 M11 9v14l12-7z 均无命中），历史里也没有遗留的旧图标文件。
+- `docs/style-mockups/logo.png` 是当前新 logo 的展示图，保留；`public/favicon.ico` 已删除——线上 `/favicon.ico` 是平台保留路径，会 302 到旧的橙色图标，页面不再引用它。
+- 图标重做：`icon-192/512.png` 改为透明角（原先是白底实心角，安卓会露白边）；新增 `icon-maskable-192/512.png`（满版渐变背景 + 主体缩进 84%，圆形裁切不切到笑脸）、`icon-180.png`（iOS 主屏）、`logo-maskable.svg`。
+- `manifest.webmanifest` 补 maskable 条目；`index.html` 用 v=4 破缓存，apple-touch-icon 指向 180px 并加 `apple-mobile-web-app-title`；`sw.js` 预缓存 logo.svg。
+- 实测：线上 manifest 4 个图标全部 200 且尺寸正确，any 版角像素透明、maskable 版四角不透明；浏览器只请求 `/icons/logo.svg`，不再碰 `/favicon.ico`。已发布 6e16c9c。
