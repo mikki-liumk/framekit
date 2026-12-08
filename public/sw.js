@@ -1,7 +1,7 @@
 /* 抽帧台 Service Worker：页面与静态资源离线可用，模型/wasm 首次用到后缓存 */
 // 版本号由注册地址的 ?v= 传入，每次构建不同，activate 时清掉旧缓存
 const CACHE = `framekit-${new URL(self.location.href).searchParams.get('v') || 'v1'}`;
-const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/logo.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)));
