@@ -31,6 +31,7 @@ pnpm build
 ## 文档
 
 - [路线图](docs/roadmap.md)
+- [小猫视频抽帧指南](docs/cat-video-extraction-guide.md)
 - [上线更新日志 v1.2](docs/release-notes-2026-12-07.md)
 - [发布海报](docs/release/poster-2026-12-07.png)
 - [风格预览](docs/style-mockups/)
